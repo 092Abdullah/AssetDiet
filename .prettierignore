@@ -4,3 +4,7 @@ dist
 coverage
 .turbo
 *.log
+
+# Markdown (community health files and docs; avoids churn on long-form docs)
+*.md
+**/*.md
