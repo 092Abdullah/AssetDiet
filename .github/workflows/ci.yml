@@ -37,6 +37,9 @@ jobs:
       - name: Run linter
         run: pnpm lint
 
+      - name: Run formatter check
+        run: pnpm format:check
+
   test:
     name: Test on ${{ matrix.os }} (Node ${{ matrix.node-version }})
     runs-on: ${{ matrix.os }}
