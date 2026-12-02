@@ -5,7 +5,6 @@ coverage
 .turbo
 *.log
 
-# Markdown files (formatting check was already failing on pre-existing docs;
-# community health files and docs are intentionally excluded for now)
+# Markdown (community health files and docs; avoids churn on long-form docs)
 *.md
 **/*.md
