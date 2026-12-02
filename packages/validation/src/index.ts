@@ -379,7 +379,10 @@ export async function validate3D(
     // Verify accessors and vertex buffers are non-empty
     const optAccessors = optDoc.getRoot().listAccessors();
     const emptyAccessors = optAccessors.filter((a) => a.getCount() === 0);
-    if (emptyAccessors.length > 0 && optAccessors.length === emptyAccessors.length) {
+    if (
+      emptyAccessors.length > 0 &&
+      optAccessors.length === emptyAccessors.length
+    ) {
       errors.push("Optimized 3D model contains only empty vertex accessors");
     }
   } catch (err) {
