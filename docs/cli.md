@@ -164,6 +164,8 @@ assetdiet optimize [options] [targetPath]
 
 - `-p, --policy <policy>`: Policy level (`safe`, `balanced`, `aggressive`). Default: `safe`.
 - `--dry-run`: Simulate changes without writing files to disk.
+- `--summary`: Output a concise scorecard summary of tasks run and total savings.
+- `--json`: Output results as structured JSON (summary + per-task details). Ideal for AI agents and scripting.
 - `-h, --help`: Display help.
 
 #### Execution Behavior:
@@ -176,6 +178,8 @@ assetdiet optimize [options] [targetPath]
    - If a duplicate copy has **0 code references**, it is safely deduplicated (backed up to `.assetdiet/backups/<runId>/` and deleted to recover disk space).
    - If a duplicate copy has **active code references** (e.g. imported or referenced in HTML/CSS/JS), it is preserved and compressed in place to prevent broken imports.
 5. Outputs the unique `Run ID` and exact rollback command.
+
+When `--json` is used, human-readable progress is suppressed and a machine-readable object is emitted containing the summary (including `runId` and rollback command when applicable) plus collected per-task results.
 
 ---
 
