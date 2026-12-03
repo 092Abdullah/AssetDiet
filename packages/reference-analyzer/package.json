@@ -21,7 +21,7 @@
   "dependencies": {
     "@assetdiet/core": "workspace:*",
     "fast-glob": "^3.3.2",
-    "ignore": "^5.3.2"
+    "ignore": "^7.0.17"
   },
   "devDependencies": {
     "@assetdiet/typescript-config": "workspace:*",
