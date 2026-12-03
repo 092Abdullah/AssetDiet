@@ -32,7 +32,7 @@
     "@assetdiet/reporting": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "sharp": "^0.35.5",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@assetdiet/typescript-config": "workspace:*",

@@ -60,7 +60,7 @@
     "ignore": "^5.3.2",
     "sharp": "^0.35.5",
     "svgo": "^3.3.2",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@assetdiet/mcp-server": "workspace:*",
