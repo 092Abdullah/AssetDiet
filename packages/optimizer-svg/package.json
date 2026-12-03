@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@assetdiet/core": "workspace:*",
-    "svgo": "^3.3.2"
+    "svgo": "^4.1.0"
   },
   "devDependencies": {
     "@assetdiet/typescript-config": "workspace:*",
