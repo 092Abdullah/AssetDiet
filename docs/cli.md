@@ -164,6 +164,7 @@ assetdiet optimize [options] [targetPath]
 
 - `-p, --policy <policy>`: Policy level (`safe`, `balanced`, `aggressive`). Default: `safe`.
 - `--dry-run`: Simulate changes without writing files to disk.
+- `--summary`: Output a concise scorecard summary of tasks run, total bytes saved, and (when applying) the Run ID plus rollback command.
 - `-h, --help`: Display help.
 
 #### Execution Behavior:
