@@ -165,6 +165,7 @@ assetdiet optimize [options] [targetPath]
 - `-p, --policy <policy>`: Policy level (`safe`, `balanced`, `aggressive`). Default: `safe`.
 - `--dry-run`: Simulate changes without writing files to disk.
 - `--summary`: Output a concise scorecard summary of tasks run, total bytes saved, and (when applying) the Run ID plus rollback command.
+- `--json`: Output the optimization result as structured JSON (summary + per-task results). Suitable for AI agents and scripting. When set, human-readable progress and per-file logs are suppressed.
 - `-h, --help`: Display help.
 
 #### Execution Behavior:

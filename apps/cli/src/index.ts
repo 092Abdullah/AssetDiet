@@ -266,6 +266,7 @@ program
   .option("-p, --policy <policy>", "Policy: safe, balanced, aggressive", "safe")
   .option("--dry-run", "Simulate changes without writing files", false)
   .option("--summary", "Output a concise scorecard summary", false)
+  .option("--json", "Output results as structured JSON", false)
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
     const isAudit = options.policy === "audit";
@@ -294,6 +295,20 @@ program
 
     const tx = isDry ? null : await beginTransaction(root, ctx.runId);
     let savedBytesTotal = 0;
+    const results: Array<{
+      path: string;
+      action: string;
+      status: string;
+      originalBytes?: number;
+      optimizedBytes?: number;
+      savedBytes?: number;
+      savedPercentage?: number;
+      note?: string;
+    }> = [];
+
+    const pushResult = (entry: (typeof results)[number]) => {
+      results.push(entry);
+    };
 
     for (let taskIndex = 0; taskIndex < plan.tasks.length; taskIndex++) {
       const task = plan.tasks[taskIndex]!;
@@ -308,13 +323,31 @@ program
 
         if (isDry) {
           if (hasCodeReferences) {
-            console.log(
-              `  [SIMULATED] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)} (duplicate has active code references; would preserve and compress)`,
-            );
+            if (!options.json) {
+              console.log(
+                `  [SIMULATED] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)} (duplicate has active code references; would preserve and compress)`,
+              );
+            }
+            pushResult({
+              path: path.relative(root, task.assetPath),
+              action: "remove-duplicate",
+              status: "simulated-preserve",
+              savedBytes: task.estimatedSavingsBytes,
+              note: "duplicate has active code references; would preserve and compress",
+            });
           } else {
-            console.log(
-              `  [SIMULATED DEDUPLICATION] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)} (exact duplicate removed, 0 code references)`,
-            );
+            if (!options.json) {
+              console.log(
+                `  [SIMULATED DEDUPLICATION] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)} (exact duplicate removed, 0 code references)`,
+              );
+            }
+            pushResult({
+              path: path.relative(root, task.assetPath),
+              action: "remove-duplicate",
+              status: "simulated-dedupe",
+              savedBytes: task.estimatedSavingsBytes,
+              note: "exact duplicate removed, 0 code references",
+            });
           }
           savedBytesTotal += task.estimatedSavingsBytes;
           continue;
@@ -389,9 +422,17 @@ program
       }
 
       if (isDry) {
-        console.log(
-          `  [SIMULATED] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)}`,
-        );
+        if (!options.json) {
+          console.log(
+            `  [SIMULATED] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)}`,
+          );
+        }
+        pushResult({
+          path: path.relative(root, task.assetPath),
+          action: task.action,
+          status: "simulated",
+          savedBytes: task.estimatedSavingsBytes,
+        });
         savedBytesTotal += task.estimatedSavingsBytes;
         continue;
       }
@@ -444,22 +485,56 @@ program
                 }
               }
               await fs.promises.unlink(task.assetPath);
-              console.log(
-                `  [CONVERTED] ${path.relative(root, task.assetPath)} -> ${path.relative(root, targetPath)}: ${formatBytes(res.originalSizeBytes)} -> ${formatBytes(res.optimizedSizeBytes)} (-${res.savedPercentage}%)` +
-                  (migResult.totalOccurrences > 0
-                    ? ` (${migResult.totalOccurrences} code references migrated)`
-                    : ""),
-              );
+              if (!options.json) {
+                console.log(
+                  `  [CONVERTED] ${path.relative(root, task.assetPath)} -> ${path.relative(root, targetPath)}: ${formatBytes(res.originalSizeBytes)} -> ${formatBytes(res.optimizedSizeBytes)} (-${res.savedPercentage}%)` +
+                    (migResult.totalOccurrences > 0
+                      ? ` (${migResult.totalOccurrences} code references migrated)`
+                      : ""),
+                );
+              }
+              pushResult({
+                path: path.relative(root, task.assetPath),
+                action: "convert-format",
+                status: "converted",
+                originalBytes: res.originalSizeBytes,
+                optimizedBytes: res.optimizedSizeBytes,
+                savedBytes: res.savedBytes,
+                savedPercentage: res.savedPercentage,
+                note:
+                  migResult.totalOccurrences > 0
+                    ? `${migResult.totalOccurrences} code references migrated`
+                    : undefined,
+              });
             } else {
-              console.log(
-                `  [OPTIMIZED] ${path.relative(root, task.assetPath)}: ${formatBytes(res.originalSizeBytes)} -> ${formatBytes(res.optimizedSizeBytes)} (-${res.savedPercentage}%)`,
-              );
+              if (!options.json) {
+                console.log(
+                  `  [OPTIMIZED] ${path.relative(root, task.assetPath)}: ${formatBytes(res.originalSizeBytes)} -> ${formatBytes(res.optimizedSizeBytes)} (-${res.savedPercentage}%)`,
+                );
+              }
+              pushResult({
+                path: path.relative(root, task.assetPath),
+                action: "optimize",
+                status: "optimized",
+                originalBytes: res.originalSizeBytes,
+                optimizedBytes: res.optimizedSizeBytes,
+                savedBytes: res.savedBytes,
+                savedPercentage: res.savedPercentage,
+              });
             }
             savedBytesTotal += res.savedBytes;
           } else {
-            console.log(
-              `  [SKIPPED] ${path.relative(root, task.assetPath)}: ${res.reason ?? "already optimal"}`,
-            );
+            if (!options.json) {
+              console.log(
+                `  [SKIPPED] ${path.relative(root, task.assetPath)}: ${res.reason ?? "already optimal"}`,
+              );
+            }
+            pushResult({
+              path: path.relative(root, task.assetPath),
+              action: task.action,
+              status: "skipped",
+              note: res.reason ?? "already optimal",
+            });
           }
         } else if (task.assetType === "svg") {
           const res = await optimizeSvg(
@@ -530,6 +605,24 @@ program
           `  [ERROR] ${path.relative(root, task.assetPath)}: ${(err as Error).message}`,
         );
       }
+    }
+
+    if (options.json) {
+      const output = {
+        summary: {
+          root,
+          policy: options.policy,
+          dryRun: isDry,
+          tasksRun: plan.totalTasks,
+          totalSavedBytes: savedBytesTotal,
+          totalSavedFormatted: formatBytes(savedBytesTotal),
+          runId: tx ? ctx.runId : null,
+          rollbackCommand: tx ? `assetdiet restore --run ${ctx.runId}` : null,
+        },
+        results,
+      };
+      console.log(JSON.stringify(output, null, 2));
+      return;
     }
 
     if (options.summary) {
