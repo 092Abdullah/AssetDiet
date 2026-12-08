@@ -6,6 +6,7 @@
 import { Command } from "commander";
 import path from "node:path";
 import fs from "node:fs";
+import { pathToFileURL } from "node:url";
 
 import {
   createContext,
@@ -266,10 +267,21 @@ program
   .option("-p, --policy <policy>", "Policy: safe, balanced, aggressive", "safe")
   .option("--dry-run", "Simulate changes without writing files", false)
   .option("--summary", "Output a concise scorecard summary", false)
+  .option("--json", "Output results as JSON", false)
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
     const isAudit = options.policy === "audit";
     const isDry = options.dryRun || isAudit;
+    const log = (...args: Parameters<typeof console.log>) => {
+      if (!options.json) {
+        console.log(...args);
+      }
+    };
+    const progress = (message: string) => {
+      if (!options.json) {
+        process.stderr.write(message);
+      }
+    };
 
     const ctx = createContext({
       root,
@@ -287,13 +299,24 @@ program
     // Run reference analysis so duplicate handling can detect active code references
     await analyzeReferences(root, scan.assets);
 
-    console.log(
+    log(
       `\n⚡ Running AssetDiet Optimization on ${root} (${isDry ? "DRY RUN" : "APPLYING"})`,
     );
-    console.log(`Tasks to execute: ${plan.totalTasks}\n`);
+    log(`Tasks to execute: ${plan.totalTasks}\n`);
 
     const tx = isDry ? null : await beginTransaction(root, ctx.runId);
     let savedBytesTotal = 0;
+    const jsonTasks: Array<{
+      path: string;
+      type: string;
+      action: string;
+      originalSize: number;
+      optimizedSize: number;
+      savedBytes: number;
+      savedPercentage: number;
+      status: "optimized" | "skipped" | "converted" | "deduplicated";
+      reason?: string;
+    }> = [];
 
     for (let taskIndex = 0; taskIndex < plan.tasks.length; taskIndex++) {
       const task = plan.tasks[taskIndex]!;
@@ -308,13 +331,43 @@ program
 
         if (isDry) {
           if (hasCodeReferences) {
-            console.log(
+            log(
               `  [SIMULATED] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)} (duplicate has active code references; would preserve and compress)`,
             );
+            const originalSize = matchingAsset?.sizeBytes ?? 0;
+            const savedBytes = Math.min(
+              originalSize,
+              task.estimatedSavingsBytes,
+            );
+            jsonTasks.push({
+              path: path.relative(root, task.assetPath),
+              type: task.assetType,
+              action: task.action,
+              originalSize,
+              optimizedSize: originalSize - savedBytes,
+              savedBytes,
+              savedPercentage:
+                originalSize > 0
+                  ? Number(((savedBytes / originalSize) * 100).toFixed(2))
+                  : 0,
+              status: "optimized",
+              reason: "Duplicate preserved due to active code references",
+            });
           } else {
-            console.log(
+            log(
               `  [SIMULATED DEDUPLICATION] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)} (exact duplicate removed, 0 code references)`,
             );
+            const originalSize = matchingAsset?.sizeBytes ?? 0;
+            jsonTasks.push({
+              path: path.relative(root, task.assetPath),
+              type: task.assetType,
+              action: task.action,
+              originalSize,
+              optimizedSize: 0,
+              savedBytes: originalSize,
+              savedPercentage: originalSize > 0 ? 100 : 0,
+              status: "deduplicated",
+            });
           }
           savedBytesTotal += task.estimatedSavingsBytes;
           continue;
@@ -323,7 +376,7 @@ program
         if (hasCodeReferences) {
           // If the file has active code references, DO NOT delete it in safe policy.
           // Instead, compress it in-place and preserve the filename so code imports never break!
-          process.stderr.write(
+          progress(
             `  ⏳ Compressing referenced duplicate [${task.assetType.toUpperCase()}] ${path.relative(root, task.assetPath)}...\r`,
           );
           if (tx) {
@@ -336,19 +389,30 @@ program
               {},
               options.policy as OptimizationPolicy,
             );
-            process.stderr.write(
+            progress(
               "                                                                                \r",
             );
             if (!res.skipped) {
-              console.log(
+              log(
                 `  [OPTIMIZED] ${path.relative(root, task.assetPath)}: ${formatBytes(res.originalSizeBytes)} -> ${formatBytes(res.optimizedSizeBytes)} (-${res.savedPercentage}%) (duplicate preserved due to active code references)`,
               );
               savedBytesTotal += res.savedBytes;
             } else {
-              console.log(
+              log(
                 `  [SKIPPED] ${path.relative(root, task.assetPath)}: preserved (active code references)`,
               );
             }
+            jsonTasks.push({
+              path: path.relative(root, task.assetPath),
+              type: task.assetType,
+              action: task.action,
+              originalSize: res.originalSizeBytes,
+              optimizedSize: res.optimizedSizeBytes,
+              savedBytes: res.savedBytes,
+              savedPercentage: res.savedPercentage,
+              status: res.skipped ? "skipped" : "optimized",
+              ...(res.reason ? { reason: res.reason } : {}),
+            });
           } else if (task.assetType === "svg") {
             const res = await optimizeSvg(
               task.assetPath,
@@ -356,19 +420,43 @@ program
               {},
               options.policy as OptimizationPolicy,
             );
-            process.stderr.write(
+            progress(
               "                                                                                \r",
             );
             if (!res.skipped) {
-              console.log(
+              log(
                 `  [OPTIMIZED] ${path.relative(root, task.assetPath)}: ${formatBytes(res.originalSizeBytes)} -> ${formatBytes(res.optimizedSizeBytes)} (-${res.savedPercentage}%) (duplicate preserved due to active code references)`,
               );
               savedBytesTotal += res.savedBytes;
             } else {
-              console.log(
+              log(
                 `  [SKIPPED] ${path.relative(root, task.assetPath)}: preserved (active code references)`,
               );
             }
+            jsonTasks.push({
+              path: path.relative(root, task.assetPath),
+              type: task.assetType,
+              action: task.action,
+              originalSize: res.originalSizeBytes,
+              optimizedSize: res.optimizedSizeBytes,
+              savedBytes: res.savedBytes,
+              savedPercentage: res.savedPercentage,
+              status: res.skipped ? "skipped" : "optimized",
+              ...(res.reason ? { reason: res.reason } : {}),
+            });
+          } else {
+            const originalSize = matchingAsset?.sizeBytes ?? 0;
+            jsonTasks.push({
+              path: path.relative(root, task.assetPath),
+              type: task.assetType,
+              action: task.action,
+              originalSize,
+              optimizedSize: originalSize,
+              savedBytes: 0,
+              savedPercentage: 0,
+              status: "skipped",
+              reason: `No optimizer available for ${task.assetType}`,
+            });
           }
           continue;
         }
@@ -378,20 +466,53 @@ program
           await stageFileDeletion(tx, task.assetPath);
         }
         await fs.promises.unlink(task.assetPath);
-        process.stderr.write(
+        progress(
           "                                                                                \r",
         );
-        console.log(
+        log(
           `  [DEDUPLICATED] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)} (exact duplicate removed, 0 code references)`,
         );
+        const originalSize = matchingAsset?.sizeBytes ?? 0;
+        jsonTasks.push({
+          path: path.relative(root, task.assetPath),
+          type: task.assetType,
+          action: task.action,
+          originalSize,
+          optimizedSize: 0,
+          savedBytes: originalSize,
+          savedPercentage: originalSize > 0 ? 100 : 0,
+          status: "deduplicated",
+        });
         savedBytesTotal += task.estimatedSavingsBytes;
         continue;
       }
 
       if (isDry) {
-        console.log(
+        log(
           `  [SIMULATED] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)}`,
         );
+        const asset = scan.assets.find((a) => a.path === task.assetPath);
+        const originalSize = asset?.sizeBytes ?? 0;
+        const savedBytes = Math.min(originalSize, task.estimatedSavingsBytes);
+        const status =
+          task.action === "convert-format" &&
+          (options.policy === "balanced" || options.policy === "aggressive")
+            ? "converted"
+            : "optimized";
+        jsonTasks.push({
+          path: path.relative(root, task.assetPath),
+          type: task.assetType,
+          action: task.action,
+          originalSize,
+          optimizedSize: originalSize - savedBytes,
+          savedBytes,
+          savedPercentage:
+            originalSize > 0
+              ? Number(((savedBytes / originalSize) * 100).toFixed(2))
+              : 0,
+          status,
+          reason: task.reason,
+        });
         savedBytesTotal += task.estimatedSavingsBytes;
         continue;
       }
@@ -400,7 +521,7 @@ program
         await stageFileModification(tx, task.assetPath);
       }
 
-      process.stderr.write(
+      progress(
         `  ⏳ [${taskIndex + 1}/${plan.tasks.length}] Processing [${task.assetType.toUpperCase()}] ${path.relative(root, task.assetPath)}...\r`,
       );
 
@@ -425,10 +546,11 @@ program
             isConvert ? { format: "webp" } : {},
             options.policy as OptimizationPolicy,
           );
-          process.stderr.write(
+          progress(
             "                                                                                \r",
           );
           if (!res.skipped && res.savedBytes > 0) {
+            let status: "optimized" | "converted" = "optimized";
             if (isConvert && targetPath !== task.assetPath) {
               const migResult = await migrateReferences(
                 root,
@@ -444,22 +566,44 @@ program
                 }
               }
               await fs.promises.unlink(task.assetPath);
-              console.log(
+              status = "converted";
+              log(
                 `  [CONVERTED] ${path.relative(root, task.assetPath)} -> ${path.relative(root, targetPath)}: ${formatBytes(res.originalSizeBytes)} -> ${formatBytes(res.optimizedSizeBytes)} (-${res.savedPercentage}%)` +
                   (migResult.totalOccurrences > 0
                     ? ` (${migResult.totalOccurrences} code references migrated)`
                     : ""),
               );
             } else {
-              console.log(
+              log(
                 `  [OPTIMIZED] ${path.relative(root, task.assetPath)}: ${formatBytes(res.originalSizeBytes)} -> ${formatBytes(res.optimizedSizeBytes)} (-${res.savedPercentage}%)`,
               );
             }
             savedBytesTotal += res.savedBytes;
+            jsonTasks.push({
+              path: path.relative(root, task.assetPath),
+              type: task.assetType,
+              action: task.action,
+              originalSize: res.originalSizeBytes,
+              optimizedSize: res.optimizedSizeBytes,
+              savedBytes: res.savedBytes,
+              savedPercentage: res.savedPercentage,
+              status,
+            });
           } else {
-            console.log(
+            log(
               `  [SKIPPED] ${path.relative(root, task.assetPath)}: ${res.reason ?? "already optimal"}`,
             );
+            jsonTasks.push({
+              path: path.relative(root, task.assetPath),
+              type: task.assetType,
+              action: task.action,
+              originalSize: res.originalSizeBytes,
+              optimizedSize: res.optimizedSizeBytes,
+              savedBytes: res.savedBytes,
+              savedPercentage: res.savedPercentage,
+              status: "skipped",
+              ...(res.reason ? { reason: res.reason } : {}),
+            });
           }
         } else if (task.assetType === "svg") {
           const res = await optimizeSvg(
@@ -468,19 +612,30 @@ program
             {},
             options.policy as OptimizationPolicy,
           );
-          process.stderr.write(
+          progress(
             "                                                                                \r",
           );
           if (!res.skipped) {
-            console.log(
+            log(
               `  [OPTIMIZED] ${path.relative(root, task.assetPath)}: ${formatBytes(res.originalSizeBytes)} -> ${formatBytes(res.optimizedSizeBytes)} (-${res.savedPercentage}%)`,
             );
             savedBytesTotal += res.savedBytes;
           } else {
-            console.log(
+            log(
               `  [SKIPPED] ${path.relative(root, task.assetPath)}: ${res.reason ?? "already optimal"}`,
             );
           }
+          jsonTasks.push({
+            path: path.relative(root, task.assetPath),
+            type: task.assetType,
+            action: task.action,
+            originalSize: res.originalSizeBytes,
+            optimizedSize: res.optimizedSizeBytes,
+            savedBytes: res.savedBytes,
+            savedPercentage: res.savedPercentage,
+            status: res.skipped ? "skipped" : "optimized",
+            ...(res.reason ? { reason: res.reason } : {}),
+          });
         } else if (task.assetType === "video") {
           const res = await optimizeVideo(
             task.assetPath,
@@ -488,19 +643,30 @@ program
             {},
             options.policy as OptimizationPolicy,
           );
-          process.stderr.write(
+          progress(
             "                                                                                \r",
           );
           if (!res.skipped) {
-            console.log(
+            log(
               `  [OPTIMIZED] ${path.relative(root, task.assetPath)}: ${formatBytes(res.originalSizeBytes)} -> ${formatBytes(res.optimizedSizeBytes)} (-${res.savedPercentage}%)`,
             );
             savedBytesTotal += res.savedBytes;
           } else {
-            console.log(
+            log(
               `  [SKIPPED] ${path.relative(root, task.assetPath)}: ${res.reason ?? "already optimal"}`,
             );
           }
+          jsonTasks.push({
+            path: path.relative(root, task.assetPath),
+            type: task.assetType,
+            action: task.action,
+            originalSize: res.originalSizeBytes,
+            optimizedSize: res.optimizedSizeBytes,
+            savedBytes: res.savedBytes,
+            savedPercentage: res.savedPercentage,
+            status: res.skipped ? "skipped" : "optimized",
+            ...(res.reason ? { reason: res.reason } : {}),
+          });
         } else if (task.assetType === "3d") {
           const res = await optimize3D(
             task.assetPath,
@@ -508,53 +674,133 @@ program
             {},
             options.policy as OptimizationPolicy,
           );
-          process.stderr.write(
+          progress(
             "                                                                                \r",
           );
           if (!res.skipped) {
-            console.log(
+            log(
               `  [OPTIMIZED] ${path.relative(root, task.assetPath)}: ${formatBytes(res.originalSizeBytes)} -> ${formatBytes(res.optimizedSizeBytes)} (-${res.savedPercentage}%)`,
             );
             savedBytesTotal += res.savedBytes;
           } else {
-            console.log(
+            log(
               `  [SKIPPED] ${path.relative(root, task.assetPath)}: ${res.reason ?? "already optimal"}`,
             );
           }
+          jsonTasks.push({
+            path: path.relative(root, task.assetPath),
+            type: task.assetType,
+            action: task.action,
+            originalSize: res.originalSizeBytes,
+            optimizedSize: res.optimizedSizeBytes,
+            savedBytes: res.savedBytes,
+            savedPercentage: res.savedPercentage,
+            status: res.skipped ? "skipped" : "optimized",
+            ...(res.reason ? { reason: res.reason } : {}),
+          });
+        } else {
+          const originalSize =
+            scan.assets.find((a) => a.path === task.assetPath)?.sizeBytes ?? 0;
+          jsonTasks.push({
+            path: path.relative(root, task.assetPath),
+            type: task.assetType,
+            action: task.action,
+            originalSize,
+            optimizedSize: originalSize,
+            savedBytes: 0,
+            savedPercentage: 0,
+            status: "skipped",
+            reason: `No optimizer available for ${task.assetType}`,
+          });
         }
       } catch (err) {
-        process.stderr.write(
+        progress(
           "                                                                                \r",
         );
         console.error(
           `  [ERROR] ${path.relative(root, task.assetPath)}: ${(err as Error).message}`,
         );
+        const originalSize =
+          scan.assets.find((a) => a.path === task.assetPath)?.sizeBytes ?? 0;
+        jsonTasks.push({
+          path: path.relative(root, task.assetPath),
+          type: task.assetType,
+          action: task.action,
+          originalSize,
+          optimizedSize: originalSize,
+          savedBytes: 0,
+          savedPercentage: 0,
+          status: "skipped",
+          reason: (err as Error).message,
+        });
       }
+    }
+
+    if (options.json) {
+      if (tx) {
+        await commitTransaction(tx);
+      }
+      const totalSavedBytes = jsonTasks.reduce(
+        (total, task) => total + task.savedBytes,
+        0,
+      );
+      const originalSize = jsonTasks.reduce(
+        (total, task) => total + task.originalSize,
+        0,
+      );
+      console.log(
+        JSON.stringify(
+          {
+            summary: {
+              root,
+              policy: options.policy,
+              dryRun: isDry,
+              totalTasks: plan.totalTasks,
+              totalSavedBytes,
+              savingsPercentage:
+                originalSize > 0
+                  ? Number(((totalSavedBytes / originalSize) * 100).toFixed(2))
+                  : 0,
+              ...(tx ? { runId: ctx.runId } : {}),
+            },
+            tasks: jsonTasks,
+            rollback: tx
+              ? {
+                  runId: ctx.runId,
+                  command: `assetdiet restore --run ${ctx.runId}`,
+                }
+              : null,
+          },
+          null,
+          2,
+        ),
+      );
+      return;
     }
 
     if (options.summary) {
       if (tx) {
         await commitTransaction(tx);
       }
-      console.log(`\n🥗 AssetDiet Optimization Summary (${options.policy})`);
-      console.log(`  Target:        ${root}`);
-      console.log(`  Tasks Run:     ${plan.totalTasks}`);
-      console.log(`  Total Saved:   ${formatBytes(savedBytesTotal)}`);
+      log(`\n🥗 AssetDiet Optimization Summary (${options.policy})`);
+      log(`  Target:        ${root}`);
+      log(`  Tasks Run:     ${plan.totalTasks}`);
+      log(`  Total Saved:   ${formatBytes(savedBytesTotal)}`);
       if (tx) {
-        console.log(`  Run ID:        ${ctx.runId}`);
-        console.log(`  Rollback:      assetdiet restore --run ${ctx.runId}`);
+        log(`  Run ID:        ${ctx.runId}`);
+        log(`  Rollback:      assetdiet restore --run ${ctx.runId}`);
       }
-      console.log();
+      log();
       return;
     }
 
     if (tx) {
       await commitTransaction(tx);
-      console.log(`\n✅ Optimization complete! Run ID: ${ctx.runId}`);
-      console.log(`Total saved: ${formatBytes(savedBytesTotal)}`);
-      console.log(`To rollback: assetdiet restore --run ${ctx.runId}`);
+      log(`\n✅ Optimization complete! Run ID: ${ctx.runId}`);
+      log(`Total saved: ${formatBytes(savedBytesTotal)}`);
+      log(`To rollback: assetdiet restore --run ${ctx.runId}`);
     } else {
-      console.log(
+      log(
         `\n✅ Dry run finished. Estimated total savings: ${formatBytes(savedBytesTotal)}`,
       );
     }
@@ -575,4 +821,11 @@ program
     );
   });
 
-program.parse(process.argv);
+export { program };
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+) {
+  program.parse(process.argv);
+}
