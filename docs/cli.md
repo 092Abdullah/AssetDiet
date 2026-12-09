@@ -83,7 +83,7 @@ assetdiet doctor [options]
 - **Node.js Runtime**: Verifies `>= 20.0.0`.
 - **Sharp Image Engine**: Verifies native image decoding, resizing, and encoding capabilities via libvips.
 - **SVGO Vector Engine**: Verifies SVG parse and optimization capabilities.
-- **FFmpeg / FFprobe**: Checks system `PATH` for video transcoding and duration extraction. Safely skipped if absent.
+- **FFmpeg / FFprobe**: Checks system `PATH` for video transcoding and duration extraction. Safely skipped if absent (video optimization will be unavailable).
 - **glTF-Transform 3D Engine**: Verifies 3D mesh analysis, deduplication, and optimization engines.
 - **Font Scanner**: Verifies font header parsing and duplicate detection.
 - **Client Configuration Checks**: Safe read-only inspection of detected client configs.
@@ -165,6 +165,7 @@ assetdiet optimize [options] [targetPath]
 - `-p, --policy <policy>`: Policy level (`safe`, `balanced`, `aggressive`). Default: `safe`.
 - `--dry-run`: Simulate changes without writing files to disk.
 - `--summary`: Output a concise scorecard summary of tasks run, total bytes saved, and (when applying) the Run ID plus rollback command.
+- `--json`: Output a machine-readable summary and per-asset results as JSON (human-readable progress suppressed). Supported in recent versions; see PR #24 for details.
 - `-h, --help`: Display help.
 
 #### Execution Behavior:
