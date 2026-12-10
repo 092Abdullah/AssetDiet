@@ -566,13 +566,57 @@ program
   .description("Restore assets from a previous optimization run")
   .requiredOption("-r, --run <runId>", "Run ID to restore")
   .option("-t, --targetPath <path>", "Workspace root", ".")
+  .option("--json", "Output results as JSON", false)
   .action(async (options) => {
     const root = path.resolve(options.targetPath);
-    console.log(`\n🔄 Restoring run ${options.run} in ${root}...`);
-    const res = await rollbackTransaction(root, options.run);
-    console.log(
-      `✅ Rollback successful: restored ${res.restoredCount} files, deleted ${res.deletedCount} files.`,
-    );
+    const log = (...args: Parameters<typeof console.log>) => {
+      if (!options.json) {
+        console.log(...args);
+      }
+    };
+    log(`\n🔄 Restoring run ${options.run} in ${root}...`);
+    try {
+      const res = await rollbackTransaction(root, options.run);
+      if (options.json) {
+        console.log(
+          JSON.stringify(
+            {
+              success: true,
+              runId: options.run,
+              root,
+              restoredCount: res.restoredCount,
+              deletedCount: res.deletedCount,
+            },
+            null,
+            2,
+          ),
+        );
+      } else {
+        log(
+          `✅ Rollback successful: restored ${res.restoredCount} files, deleted ${res.deletedCount} files.`,
+        );
+      }
+    } catch (err) {
+      const message = (err as Error).message;
+      if (options.json) {
+        console.log(
+          JSON.stringify(
+            {
+              success: false,
+              runId: options.run,
+              root,
+              error: message,
+            },
+            null,
+            2,
+          ),
+        );
+        process.exit(1);
+      } else {
+        console.error(`❌ Rollback failed: ${message}`);
+        process.exit(1);
+      }
+    }
   });
 
 program.parse(process.argv);

@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import os from "node:os";
 import type { CapabilityReport } from "@assetdiet/core";
 
-const ASSETDIET_VERSION = "0.1.0";
+const ASSETDIET_VERSION = "0.1.4";
 
 /**
  * Run a command and return its stdout, or null if it fails.

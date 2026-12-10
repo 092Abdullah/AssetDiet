@@ -191,7 +191,8 @@ assetdiet restore [options]
 #### Options:
 
 - `-r, --run <runId>`: _(Required)_ Specific run ID to restore.
-- `-p, --path <targetPath>`: Workspace root path. Default: `.`.
+- `-t, --targetPath <path>`: Workspace root path. Default: `.`.
+- `--json`: Output rollback results as structured JSON (includes success, counts, and error details on failure).
 - `-h, --help`: Display help.
 
 #### Example:
