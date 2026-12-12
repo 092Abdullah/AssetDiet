@@ -827,15 +827,15 @@ program
   .option("-p, --path <targetPath>", "Workspace root path", ".")
   .action(async (options) => {
     const root = path.resolve(options.path);
-    const result = await rollbackTransaction(root, options.run);
-    if (result.success) {
+    try {
+      const result = await rollbackTransaction(root, options.run);
       console.log(`\n🔄 Successfully restored run ${options.run}`);
-      console.log(`Files restored: ${result.restoredFiles.length}`);
-      for (const f of result.restoredFiles) {
-        console.log(`  ↩ ${path.relative(root, f)}`);
+      console.log(`Files restored: ${result.restoredCount}`);
+      if (result.deletedCount > 0) {
+        console.log(`New files cleaned up: ${result.deletedCount}`);
       }
-    } else {
-      console.error(`\n❌ Restore failed: ${result.error}`);
+    } catch (err: any) {
+      console.error(`\n❌ Restore failed: ${err.message}`);
       process.exit(1);
     }
     console.log();
