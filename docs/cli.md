@@ -145,6 +145,7 @@ assetdiet audit [options] [targetPath]
 - `-p, --policy <policy>`: Policy level (`audit`, `safe`, `balanced`, `aggressive`). Default: `safe`.
 - `--summary`: Output a concise 3-line scorecard summary of opportunities and savings.
 - `--json`: Output audit findings and duplicate groups as JSON.
+- `--top <n>`: Number of top opportunities to display in the human-readable report (default: 15). Duplicate groups shown are scaled proportionally.
 - `-h, --help`: Display help.
 
 > [!NOTE]
