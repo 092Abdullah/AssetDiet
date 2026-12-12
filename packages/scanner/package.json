@@ -25,11 +25,11 @@
     "@gltf-transform/extensions": "^4.5.1",
     "fast-glob": "^3.3.2",
     "ignore": "^5.3.2",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@assetdiet/typescript-config": "workspace:*",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "rimraf": "^5.0.10",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"

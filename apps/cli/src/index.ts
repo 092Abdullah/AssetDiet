@@ -98,6 +98,11 @@ program
   )
   .option("--summary", "Output a concise scorecard summary", false)
   .option("--json", "Output results as JSON", false)
+  .option(
+    "--top <n>",
+    "Number of top opportunities and duplicate groups to show in human output (default: 15 / 5)",
+    "15",
+  )
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
     const ctx = createContext({
@@ -188,7 +193,7 @@ program
     // Default Human Output — High-signal, screenshot-ready, clear columns
     console.log(`\n🥗 AssetDiet Audit Report`);
     console.log(
-      `─────────────────────────────────────────────────────────────────`,
+      `─────────────────────────────────────────────────────────────────────`,
     );
     console.log(
       `Policy:        ${options.policy} (read-only audit, 0 files modified)`,
@@ -206,20 +211,23 @@ program
       );
     }
     console.log(
-      `─────────────────────────────────────────────────────────────────\n`,
+      `─────────────────────────────────────────────────────────────────────\n`,
     );
+
+    const topN = Math.max(1, parseInt(options.top, 10) || 15);
+    const topDuplicates = Math.min(5, Math.max(1, Math.floor(topN / 3)));
 
     if (plan.tasks.length > 0) {
       console.log(`Top Optimization Opportunities:`);
-      for (const task of plan.tasks.slice(0, 15)) {
+      for (const task of plan.tasks.slice(0, topN)) {
         const rel = path.relative(root, task.assetPath).replace(/\\/g, "/");
         const estSavings = formatBytes(task.estimatedSavingsBytes);
         console.log(
           `  • ${rel.padEnd(38)} -${estSavings.padStart(8)}  [${task.assetType.toUpperCase()}] ${task.reason}`,
         );
       }
-      if (plan.tasks.length > 15) {
-        console.log(`    ...and ${plan.tasks.length - 15} more opportunities`);
+      if (plan.tasks.length > topN) {
+        console.log(`    ...and ${plan.tasks.length - topN} more opportunities`);
       }
       console.log();
     } else {
@@ -230,7 +238,9 @@ program
 
     if (graph.duplicateGroups.length > 0) {
       console.log(`Duplicate Assets Detected (Exact Byte Copies):`);
-      for (const [idx, group] of graph.duplicateGroups.slice(0, 5).entries()) {
+      for (const [idx, group] of graph.duplicateGroups
+        .slice(0, topDuplicates)
+        .entries()) {
         const firstAsset = group.assets[0];
         const sz = firstAsset ? formatBytes(firstAsset.sizeBytes) : "";
         console.log(
@@ -240,9 +250,9 @@ program
           console.log(`    ↳ ${a.relativePath}`);
         }
       }
-      if (graph.duplicateGroups.length > 5) {
+      if (graph.duplicateGroups.length > topDuplicates) {
         console.log(
-          `    ...and ${graph.duplicateGroups.length - 5} more duplicate groups`,
+          `    ...and ${graph.duplicateGroups.length - topDuplicates} more duplicate groups`,
         );
       }
       console.log();
@@ -713,12 +723,12 @@ program
             reason: `No optimizer available for ${task.assetType}`,
           });
         }
-      } catch (err) {
+      } catch (err: any) {
         progress(
           "                                                                                \r",
         );
         console.error(
-          `  [ERROR] ${path.relative(root, task.assetPath)}: ${(err as Error).message}`,
+          `  [ERROR] ${path.relative(root, task.assetPath)}: ${err.message}`,
         );
         const originalSize =
           scan.assets.find((a) => a.path === task.assetPath)?.sizeBytes ?? 0;
@@ -767,7 +777,7 @@ program
             rollback: tx
               ? {
                   runId: ctx.runId,
-                  command: `assetdiet restore --run ${ctx.runId}`,
+                  command: `assetdiet restore --run ${ctx.runId} --path ${root}`,
                 }
               : null,
           },
@@ -788,7 +798,7 @@ program
       log(`  Total Saved:   ${formatBytes(savedBytesTotal)}`);
       if (tx) {
         log(`  Run ID:        ${ctx.runId}`);
-        log(`  Rollback:      assetdiet restore --run ${ctx.runId}`);
+        log(`  Rollback:      assetdiet restore --run ${ctx.runId} --path ${root}`);
       }
       log();
       return;
@@ -796,14 +806,17 @@ program
 
     if (tx) {
       await commitTransaction(tx);
-      log(`\n✅ Optimization complete! Run ID: ${ctx.runId}`);
-      log(`Total saved: ${formatBytes(savedBytesTotal)}`);
-      log(`To rollback: assetdiet restore --run ${ctx.runId}`);
-    } else {
+    }
+
+    log(`\n✅ Optimization complete.`);
+    log(`Total saved: -${formatBytes(savedBytesTotal)}`);
+    if (!isDry && tx) {
+      log(`Run ID: ${ctx.runId}`);
       log(
-        `\n✅ Dry run finished. Estimated total savings: ${formatBytes(savedBytesTotal)}`,
+        `To rollback: assetdiet restore --run ${ctx.runId} --path ${root}`,
       );
     }
+    log();
   });
 
 // restore
@@ -811,14 +824,29 @@ program
   .command("restore")
   .description("Restore assets from a previous optimization run")
   .requiredOption("-r, --run <runId>", "Run ID to restore")
-  .option("-t, --targetPath <path>", "Workspace root", ".")
+  .option("-p, --path <targetPath>", "Workspace root path", ".")
   .action(async (options) => {
-    const root = path.resolve(options.targetPath);
-    console.log(`\n🔄 Restoring run ${options.run} in ${root}...`);
-    const res = await rollbackTransaction(root, options.run);
-    console.log(
-      `✅ Rollback successful: restored ${res.restoredCount} files, deleted ${res.deletedCount} files.`,
-    );
+    const root = path.resolve(options.path);
+    const result = await rollbackTransaction(root, options.run);
+    if (result.success) {
+      console.log(`\n🔄 Successfully restored run ${options.run}`);
+      console.log(`Files restored: ${result.restoredFiles.length}`);
+      for (const f of result.restoredFiles) {
+        console.log(`  ↩ ${path.relative(root, f)}`);
+      }
+    } else {
+      console.error(`\n❌ Restore failed: ${result.error}`);
+      process.exit(1);
+    }
+    console.log();
+  });
+
+// report (optional, for completeness)
+program
+  .command("report")
+  .description("Generate a markdown report for the last run (placeholder)")
+  .action(() => {
+    console.log("Report generation is available via the MCP tool assetdiet_report.");
   });
 
 export { program };

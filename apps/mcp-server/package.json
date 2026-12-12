@@ -31,12 +31,12 @@
     "@assetdiet/transactions": "workspace:*",
     "@assetdiet/reporting": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "zod": "^3.23.8"
   },
   "devDependencies": {
     "@assetdiet/typescript-config": "workspace:*",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8",
