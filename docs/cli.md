@@ -193,6 +193,7 @@ assetdiet restore [options]
 
 - `-r, --run <runId>`: _(Required)_ Specific run ID to restore.
 - `-p, --path <targetPath>`: Workspace root path. Default: `.`.
+- `--json`: Output restore results as structured JSON (success, runId, root, restored file paths, and error if any). Human-readable output is suppressed.
 - `-h, --help`: Display help.
 
 #### Example:
