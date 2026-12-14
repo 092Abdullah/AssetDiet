@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
@@ -31,6 +31,7 @@ import {
   analyzeReferences,
   migrateReferences,
 } from "@assetdiet/reference-analyzer";
+import { program } from "../index.js";
 
 function sha256(filePath: string): string {
   const data = fs.readFileSync(filePath);
@@ -194,6 +195,53 @@ export default function Home() {
     expect(sha256(svgPath)).toBe(initialHashes.svg);
     expect(sha256(glbPath)).toBe(initialHashes.glb);
     expect(sha256(mp4Path)).toBe(initialHashes.mp4);
+  });
+
+  it("Step 2b: Optimize JSON dry-run emits structured results without modifying files", async () => {
+    const stdout = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    try {
+      await program.parseAsync([
+        "node",
+        "assetdiet",
+        "optimize",
+        projectDir,
+        "--dry-run",
+        "--json",
+      ]);
+
+      expect(stdout).toHaveBeenCalledTimes(1);
+      const output = JSON.parse(String(stdout.mock.calls[0]?.[0]));
+      expect(output.summary).toMatchObject({
+        root: projectDir,
+        policy: "safe",
+        dryRun: true,
+        totalTasks: output.tasks.length,
+      });
+      expect(output.summary.totalSavedBytes).toEqual(expect.any(Number));
+      expect(output.summary.savingsPercentage).toEqual(expect.any(Number));
+      expect(output.summary.runId).toBeUndefined();
+      expect(output.rollback).toBeNull();
+      expect(output.tasks.length).toBeGreaterThan(0);
+      expect(output.tasks[0]).toMatchObject({
+        path: expect.any(String),
+        type: expect.any(String),
+        action: expect.any(String),
+        originalSize: expect.any(Number),
+        optimizedSize: expect.any(Number),
+        savedBytes: expect.any(Number),
+        savedPercentage: expect.any(Number),
+        status: expect.stringMatching(
+          /^(optimized|skipped|converted|deduplicated)$/,
+        ),
+      });
+      expect(sha256(pngPath)).toBe(initialHashes.png);
+      expect(sha256(svgPath)).toBe(initialHashes.svg);
+      expect(sha256(glbPath)).toBe(initialHashes.glb);
+      expect(sha256(mp4Path)).toBe(initialHashes.mp4);
+    } finally {
+      stdout.mockRestore();
+    }
   });
 
   it("Step 3: Safe mode optimizes losslessly and respects safe constraints", async () => {
