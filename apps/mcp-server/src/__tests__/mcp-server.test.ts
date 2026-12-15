@@ -3,6 +3,7 @@ import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
 import { server } from "../index.js";
+import { detectCapabilities } from "../capabilities.js";
 
 describe("AssetDiet MCP Server", () => {
   const EXPECTED_TOOLS = [
@@ -38,6 +39,11 @@ describe("AssetDiet MCP Server", () => {
 
   it("initializes McpServer with name assetdiet", () => {
     expect(server).toBeDefined();
+  });
+
+  it("reports the current AssetDiet version in capabilities", async () => {
+    const capabilities = await detectCapabilities();
+    expect(capabilities.platform.assetDietVersion).toBe("0.1.4");
   });
 
   it("has all 16 discrete tools registered via registerTool()", () => {
