@@ -226,7 +226,9 @@ program
         );
       }
       if (plan.tasks.length > topN) {
-        console.log(`    ...and ${plan.tasks.length - topN} more opportunities`);
+        console.log(
+          `    ...and ${plan.tasks.length - topN} more opportunities`,
+        );
       }
       console.log();
     } else {
@@ -276,10 +278,24 @@ program
   .option("-p, --policy <policy>", "Policy: safe, balanced, aggressive", "safe")
   .option("--dry-run", "Simulate changes without writing files", false)
   .option("--summary", "Output a concise scorecard summary", false)
+  .option("--json", "Output results as structured JSON", false)
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
     const isAudit = options.policy === "audit";
     const isDry = options.dryRun || isAudit;
+    const jsonMode = !!options.json;
+    const taskResults: Array<{
+      path: string;
+      type: string;
+      action: string;
+      originalSizeBytes?: number;
+      optimizedSizeBytes?: number;
+      savedBytes: number;
+      savedPercentage?: number;
+      status:
+        "optimized" | "skipped" | "converted" | "deduplicated" | "simulated";
+      reason?: string;
+    }> = [];
 
     const ctx = createContext({
       root,
@@ -297,10 +313,12 @@ program
     // Run reference analysis so duplicate handling can detect active code references
     await analyzeReferences(root, scan.assets);
 
-    console.log(
-      `\n⚡ Running AssetDiet Optimization on ${root} (${isDry ? "DRY RUN" : "APPLYING"})`,
-    );
-    console.log(`Tasks to execute: ${plan.totalTasks}\n`);
+    if (!jsonMode) {
+      console.log(
+        `\n⚡ Running AssetDiet Optimization on ${root} (${isDry ? "DRY RUN" : "APPLYING"})`,
+      );
+      console.log(`Tasks to execute: ${plan.totalTasks}\n`);
+    }
 
     const tx = isDry ? null : await beginTransaction(root, ctx.runId);
     let savedBytesTotal = 0;
@@ -317,14 +335,29 @@ program
             matchingAsset.references.length > 0);
 
         if (isDry) {
-          if (hasCodeReferences) {
-            console.log(
-              `  [SIMULATED] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)} (duplicate has active code references; would preserve and compress)`,
-            );
-          } else {
-            console.log(
-              `  [SIMULATED DEDUPLICATION] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)} (exact duplicate removed, 0 code references)`,
-            );
+          const rel = path.relative(root, task.assetPath).replace(/\\/g, "/");
+          const status = hasCodeReferences ? "simulated" : "deduplicated";
+          const reason = hasCodeReferences
+            ? "duplicate has active code references; would preserve and compress"
+            : "exact duplicate removed, 0 code references";
+          taskResults.push({
+            path: rel,
+            type: task.assetType,
+            action: task.action,
+            savedBytes: task.estimatedSavingsBytes,
+            status,
+            reason,
+          });
+          if (!jsonMode) {
+            if (hasCodeReferences) {
+              console.log(
+                `  [SIMULATED] ${rel}: -${formatBytes(task.estimatedSavingsBytes)} (${reason})`,
+              );
+            } else {
+              console.log(
+                `  [SIMULATED DEDUPLICATION] ${rel}: -${formatBytes(task.estimatedSavingsBytes)} (${reason})`,
+              );
+            }
           }
           savedBytesTotal += task.estimatedSavingsBytes;
           continue;
@@ -399,9 +432,20 @@ program
       }
 
       if (isDry) {
-        console.log(
-          `  [SIMULATED] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)}`,
-        );
+        const rel = path.relative(root, task.assetPath).replace(/\\/g, "/");
+        taskResults.push({
+          path: rel,
+          type: task.assetType,
+          action: task.action,
+          savedBytes: task.estimatedSavingsBytes,
+          status: "simulated",
+          reason: task.reason,
+        });
+        if (!jsonMode) {
+          console.log(
+            `  [SIMULATED] ${rel}: -${formatBytes(task.estimatedSavingsBytes)}`,
+          );
+        }
         savedBytesTotal += task.estimatedSavingsBytes;
         continue;
       }
@@ -546,15 +590,59 @@ program
       await commitTransaction(tx);
     }
 
-    console.log(`\n✅ Optimization complete.`);
-    console.log(`Total saved: -${formatBytes(savedBytesTotal)}`);
-    if (!isDry && tx) {
-      console.log(`Run ID: ${ctx.runId}`);
-      console.log(
-        `To rollback: assetdiet restore --run ${ctx.runId} --path ${root}`,
-      );
+    if (jsonMode) {
+      const savingsPct =
+        plan.estimatedTotalSavingsBytes > 0 &&
+        scan.assets.reduce((a, b) => a + b.sizeBytes, 0) > 0
+          ? parseFloat(
+              (
+                (savedBytesTotal /
+                  scan.assets.reduce((a, b) => a + b.sizeBytes, 0)) *
+                100
+              ).toFixed(1),
+            )
+          : 0;
+      const output = {
+        summary: {
+          root,
+          policy: options.policy,
+          dryRun: isDry,
+          totalTasks: plan.totalTasks,
+          totalSavedBytes: savedBytesTotal,
+          savingsPercentage: savingsPct,
+          runId: !isDry && tx ? ctx.runId : undefined,
+        },
+        tasks:
+          taskResults.length > 0
+            ? taskResults
+            : plan.tasks.map((t) => ({
+                path: path.relative(root, t.assetPath).replace(/\\/g, "/"),
+                type: t.assetType,
+                action: t.action,
+                savedBytes: t.estimatedSavingsBytes,
+                status: isDry ? "simulated" : "unknown",
+                reason: t.reason,
+              })),
+        rollback:
+          !isDry && tx
+            ? {
+                runId: ctx.runId,
+                command: `assetdiet restore --run ${ctx.runId} --path ${root}`,
+              }
+            : undefined,
+      };
+      console.log(JSON.stringify(output, null, 2));
+    } else {
+      console.log(`\n✅ Optimization complete.`);
+      console.log(`Total saved: -${formatBytes(savedBytesTotal)}`);
+      if (!isDry && tx) {
+        console.log(`Run ID: ${ctx.runId}`);
+        console.log(
+          `To rollback: assetdiet restore --run ${ctx.runId} --path ${root}`,
+        );
+      }
+      console.log();
     }
-    console.log();
   });
 
 // restore
@@ -565,15 +653,14 @@ program
   .option("-p, --path <targetPath>", "Workspace root path", ".")
   .action(async (options) => {
     const root = path.resolve(options.path);
-    const result = await rollbackTransaction(root, options.run);
-    if (result.success) {
+    try {
+      const result = await rollbackTransaction(root, options.run);
       console.log(`\n🔄 Successfully restored run ${options.run}`);
-      console.log(`Files restored: ${result.restoredFiles.length}`);
-      for (const f of result.restoredFiles) {
-        console.log(`  ↩ ${path.relative(root, f)}`);
-      }
-    } else {
-      console.error(`\n❌ Restore failed: ${result.error}`);
+      console.log(`Files restored: ${result.restoredCount}`);
+      console.log(`Files deleted (new outputs): ${result.deletedCount}`);
+      console.log(`Status: ${result.status}`);
+    } catch (err: any) {
+      console.error(`\n❌ Restore failed: ${err.message}`);
       process.exit(1);
     }
     console.log();
@@ -584,7 +671,9 @@ program
   .command("report")
   .description("Generate a markdown report for the last run (placeholder)")
   .action(() => {
-    console.log("Report generation is available via the MCP tool assetdiet_report.");
+    console.log(
+      "Report generation is available via the MCP tool assetdiet_report.",
+    );
   });
 
 program.parse();
