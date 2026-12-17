@@ -159,7 +159,7 @@ Every file operation is 100% reversible:
 
 | Policy | Format Conversion | Quality Target | Max Dimensions | Code Ref Migration | Visual Fidelity (SSIM) | Typical Savings |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`safe`** *(default)* | ❌ Same extension only | Lossless / 85 | Original (no resize) | ❌ Untouched | 100% Identical (SSIM ≥ 0.98) | **15–35%** |
+| **`safe`** *(default)* | ❌ Same extension only | Lossless / 85 | Original (no resize) | ❌ Untouched | 100% Identical (SSIM ≥ 0.98) | **15–45%** |
 | **`balanced`** | ✅ PNG/JPEG → WebP | High Quality (~85) | Original (no resize) | ✅ Atomic code updates | Near-imperceptible (SSIM ≥ 0.95) | **40–70%** |
 | **`aggressive`** | ✅ WebP/AVIF + Quantize | Compact (~75) | Capped at 2560px | ✅ Atomic code updates | Perceptual (SSIM ≥ 0.88) | **60–85%** |
 | **`audit`** | ❌ None (read-only) | N/A | Original | ❌ None | 100% Unchanged | Simulation only |
