@@ -79,7 +79,7 @@
     "@assetdiet/typescript-config": "workspace:*",
     "@assetdiet/validation": "workspace:*",
     "@types/node": "^26.6.11",
-    "rimraf": "^5.0.10",
+    "rimraf": "^6.1.5",
     "tsup": "^9.0.0",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
