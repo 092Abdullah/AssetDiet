@@ -5,10 +5,42 @@
 
 import { spawn } from "node:child_process";
 import os from "node:os";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 import type { CapabilityReport } from "@assetdiet/core";
 
-// Keep in sync with packages/assetdiet-mcp/package.json version
-const ASSETDIET_VERSION = "0.1.4";
+function readAssetDietVersion(): string {
+  try {
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    const candidates = [
+      path.resolve(dir, "../../../packages/assetdiet-mcp/package.json"),
+      path.resolve(dir, "../../packages/assetdiet-mcp/package.json"),
+      path.resolve(dir, "../package.json"),
+    ];
+
+    for (const candidate of candidates) {
+      try {
+        const raw = readFileSync(candidate, "utf8");
+        const pkg = JSON.parse(raw) as { name?: string; version?: string };
+        if (
+          pkg &&
+          typeof pkg.version === "string" &&
+          String(pkg.name || "").includes("assetdiet")
+        ) {
+          return pkg.version;
+        }
+      } catch {
+        // try next candidate
+      }
+    }
+  } catch {
+    // ignore and fall back
+  }
+  return "0.1.4";
+}
+
+const ASSETDIET_VERSION = readAssetDietVersion();
 
 /**
  * Run a command and return its stdout, or null if it fails.
