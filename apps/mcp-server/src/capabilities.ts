@@ -21,7 +21,11 @@ function readAssetDietVersion(): string {
     for (const p of candidates) {
       try {
         const pkg = JSON.parse(readFileSync(p, "utf8"));
-        if (pkg && typeof pkg.version === "string" && String(pkg.name || "").includes("assetdiet")) {
+        if (
+          pkg &&
+          typeof pkg.version === "string" &&
+          String(pkg.name || "").includes("assetdiet")
+        ) {
           return pkg.version;
         }
       } catch {
