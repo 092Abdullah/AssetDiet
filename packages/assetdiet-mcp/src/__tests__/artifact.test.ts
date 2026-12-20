@@ -8,6 +8,9 @@ describe("Built npm Package Artifact Verification", () => {
   const distCli = path.join(pkgDir, "dist", "cli.js");
   const distIndex = path.join(pkgDir, "dist", "index.js");
   const distMcp = path.join(pkgDir, "dist", "mcp.js");
+  const packageVersion = JSON.parse(
+    fs.readFileSync(path.join(pkgDir, "package.json"), "utf-8"),
+  ).version;
 
   it("exposes built distribution files", () => {
     expect(fs.existsSync(distCli)).toBe(true);
@@ -46,12 +49,19 @@ describe("Built npm Package Artifact Verification", () => {
     expect(stdout).toContain("restore");
   });
 
+  it("reports the package version in --version", () => {
+    const stdout = execSync(`node "${distCli}" --version`, {
+      encoding: "utf-8",
+    });
+    expect(stdout).toContain(packageVersion);
+  });
+
   it("runs assetdiet doctor --json and outputs valid schema", () => {
     const stdout = execSync(`node "${distCli}" doctor --json`, {
       encoding: "utf-8",
     });
     const parsed = JSON.parse(stdout);
-    expect(parsed.version).toBe("0.1.4");
+    expect(parsed.version).toBe(packageVersion);
     expect(parsed.system.nodeVersion).toBeDefined();
     expect(Array.isArray(parsed.checks)).toBe(true);
   });
@@ -72,6 +82,13 @@ describe("Built npm Package Artifact Verification", () => {
     expect(parsed.dryRun).toBe(true);
     expect(Array.isArray(parsed.proposals)).toBe(true);
     expect(parsed.proposals.length).toBeGreaterThan(0);
+    expect(
+      parsed.proposals.some((proposal) =>
+        proposal.proposedRegistration.args.includes(
+          `assetdiet-mcp@${packageVersion}`,
+        ),
+      ),
+    ).toBe(true);
   });
 
   it("handles MCP initialize and tools/list stdio protocol over JSON-RPC", async () => {

@@ -7,6 +7,7 @@
 import { Command } from "commander";
 import path from "node:path";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { createContext, type OptimizationPolicy } from "@assetdiet/core";
 import { scanRepository } from "@assetdiet/scanner";
@@ -33,7 +34,34 @@ import { runDoctor } from "./doctor.js";
 import { runUninstall } from "./uninstall.js";
 import { startMcpServer } from "./mcp.js";
 
-const PACKAGE_VERSION = "0.1.4";
+// Derive the CLI version from the nearest package manifest.
+function getPackageVersion(): string {
+  let directory = path.dirname(fileURLToPath(import.meta.url));
+  while (true) {
+    const packagePath = path.join(directory, "package.json");
+    if (fs.existsSync(packagePath)) {
+      try {
+        const packageJson = JSON.parse(
+          fs.readFileSync(packagePath, "utf-8"),
+        ) as { version?: unknown };
+        return typeof packageJson.version === "string" &&
+          packageJson.version.length > 0
+          ? packageJson.version
+          : "0.1.4";
+      } catch {
+        return "0.1.4";
+      }
+    }
+
+    const parentDirectory = path.dirname(directory);
+    if (parentDirectory === directory) {
+      return "0.1.4";
+    }
+    directory = parentDirectory;
+  }
+}
+
+const PACKAGE_VERSION = getPackageVersion();
 
 // Ensure low-level stream close EIO race conditions never crash the process
 process.on("uncaughtException", (err: any) => {
