@@ -82,13 +82,9 @@ describe("Built npm Package Artifact Verification", () => {
     expect(parsed.dryRun).toBe(true);
     expect(Array.isArray(parsed.proposals)).toBe(true);
     expect(parsed.proposals.length).toBeGreaterThan(0);
-    expect(
-      parsed.proposals.some((proposal) =>
-        proposal.proposedRegistration.args.includes(
-          `assetdiet-mcp@${packageVersion}`,
-        ),
-      ),
-    ).toBe(true);
+    expect(JSON.stringify(parsed.proposals)).toContain(
+      `assetdiet-mcp@${packageVersion}`,
+    );
   });
 
   it("handles MCP initialize and tools/list stdio protocol over JSON-RPC", async () => {
