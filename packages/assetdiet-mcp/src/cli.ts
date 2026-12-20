@@ -7,6 +7,7 @@
 import { Command } from "commander";
 import path from "node:path";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { createContext, type OptimizationPolicy } from "@assetdiet/core";
 import { scanRepository } from "@assetdiet/scanner";
@@ -33,7 +34,35 @@ import { runDoctor } from "./doctor.js";
 import { runUninstall } from "./uninstall.js";
 import { startMcpServer } from "./mcp.js";
 
-const PACKAGE_VERSION = "0.1.4";
+/**
+ * Derive package version at runtime from the nearest package.json.
+ * Falls back to the last known release version to avoid drift after bumps.
+ */
+function getPackageVersion(): string {
+  try {
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    const candidates = [
+      path.resolve(dir, "../package.json"),
+      path.resolve(dir, "../../package.json"),
+      path.resolve(dir, "../../../package.json"),
+    ];
+    for (const candidate of candidates) {
+      try {
+        const pkg = JSON.parse(fs.readFileSync(candidate, "utf8"));
+        if (pkg && typeof pkg.version === "string" && String(pkg.name || "").includes("assetdiet")) {
+          return pkg.version;
+        }
+      } catch {
+        // try next
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return "0.1.4";
+}
+
+const PACKAGE_VERSION = getPackageVersion();
 
 // Ensure low-level stream close EIO race conditions never crash the process
 process.on("uncaughtException", (err: any) => {
@@ -331,6 +360,11 @@ program
   )
   .option("--summary", "Output a concise scorecard summary", false)
   .option("--json", "Output results as JSON", false)
+  .option(
+    "--top <n>",
+    "Number of top opportunities and duplicate groups to show in human output (default: 15 / 5)",
+    "15",
+  )
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
     const ctx = createContext({
@@ -442,17 +476,20 @@ program
       `─────────────────────────────────────────────────────────────────\n`,
     );
 
+    const topN = Math.max(1, parseInt(options.top, 10) || 15);
+    const topDuplicates = Math.min(5, Math.max(1, Math.floor(topN / 3)));
+
     if (plan.tasks.length > 0) {
       console.log(`Top Optimization Opportunities:`);
-      for (const task of plan.tasks.slice(0, 15)) {
+      for (const task of plan.tasks.slice(0, topN)) {
         const rel = path.relative(root, task.assetPath).replace(/\\/g, "/");
         const estSavings = formatBytes(task.estimatedSavingsBytes);
         console.log(
           `  • ${rel.padEnd(38)} -${estSavings.padStart(8)}  [${task.assetType.toUpperCase()}] ${task.reason}`,
         );
       }
-      if (plan.tasks.length > 15) {
-        console.log(`    ...and ${plan.tasks.length - 15} more opportunities`);
+      if (plan.tasks.length > topN) {
+        console.log(`    ...and ${plan.tasks.length - topN} more opportunities`);
       }
       console.log();
     } else {
@@ -463,7 +500,7 @@ program
 
     if (graph.duplicateGroups.length > 0) {
       console.log(`Duplicate Assets Detected (Exact Byte Copies):`);
-      for (const [idx, group] of graph.duplicateGroups.slice(0, 5).entries()) {
+      for (const [idx, group] of graph.duplicateGroups.slice(0, topDuplicates).entries()) {
         const firstAsset = group.assets[0];
         const sz = firstAsset ? formatBytes(firstAsset.sizeBytes) : "";
         console.log(
@@ -473,9 +510,9 @@ program
           console.log(`    ↳ ${a.relativePath}`);
         }
       }
-      if (graph.duplicateGroups.length > 5) {
+      if (graph.duplicateGroups.length > topDuplicates) {
         console.log(
-          `    ...and ${graph.duplicateGroups.length - 5} more duplicate groups`,
+          `    ...and ${graph.duplicateGroups.length - topDuplicates} more duplicate groups`,
         );
       }
       console.log();
@@ -502,6 +539,7 @@ program
   .option("-p, --policy <policy>", "Policy: safe, balanced, aggressive", "safe")
   .option("--dry-run", "Simulate changes without writing files", false)
   .option("--summary", "Output a concise scorecard summary", false)
+  .option("--json", "Output results as structured JSON", false)
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
     const isAudit = options.policy === "audit";
@@ -527,6 +565,19 @@ program
     // Run reference analysis so duplicate handling can detect active code references
     await analyzeReferences(root, scan.assets);
 
+    const taskResults: Array<{
+      path: string;
+      type: string;
+      action: string;
+      originalSize: number;
+      optimizedSize: number;
+      savedBytes: number;
+      savedPercentage: number;
+      status: string;
+      reason?: string;
+    }> = [];
+    const log = options.json ? () => {} : console.log;
+
     console.log(
       `\n⚡ Running AssetDiet Optimization on ${root} (${isDry ? "DRY RUN" : "APPLYING"})`,
     );
@@ -548,13 +599,34 @@ program
 
         if (isDry) {
           if (hasCodeReferences) {
-            console.log(
+            log(
               `  [SIMULATED] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)} (duplicate has active code references; would preserve and compress)`,
             );
+            taskResults.push({
+              path: path.relative(root, task.assetPath),
+              type: task.assetType,
+              action: task.action,
+              originalSize: task.estimatedSavingsBytes, // approx
+              optimizedSize: 0,
+              savedBytes: task.estimatedSavingsBytes,
+              savedPercentage: 100,
+              status: "deduplicated",
+              reason: "would preserve and compress due to code references",
+            });
           } else {
-            console.log(
+            log(
               `  [SIMULATED DEDUPLICATION] ${path.relative(root, task.assetPath)}: -${formatBytes(task.estimatedSavingsBytes)} (exact duplicate removed, 0 code references)`,
             );
+            taskResults.push({
+              path: path.relative(root, task.assetPath),
+              type: task.assetType,
+              action: task.action,
+              originalSize: task.estimatedSavingsBytes,
+              optimizedSize: 0,
+              savedBytes: task.estimatedSavingsBytes,
+              savedPercentage: 100,
+              status: "deduplicated",
+            });
           }
           savedBytesTotal += task.estimatedSavingsBytes;
           continue;
@@ -770,6 +842,28 @@ program
           `  [ERROR] ${path.relative(root, task.assetPath)}: ${(err as Error).message}`,
         );
       }
+    }
+
+    if (options.json) {
+      if (tx) {
+        await commitTransaction(tx);
+      }
+      const totalSaved = savedBytesTotal;
+      const totalOriginal = plan.tasks.reduce((acc, t) => acc + (t.originalSizeBytes ?? 0), 0) || 1;
+      console.log(JSON.stringify({
+        summary: {
+          root,
+          policy: options.policy,
+          dryRun: isDry,
+          totalTasks: plan.totalTasks,
+          totalSavedBytes: totalSaved,
+          savingsPercentage: Number(((totalSaved / totalOriginal) * 100).toFixed(1)),
+          runId: tx ? ctx.runId : undefined,
+        },
+        tasks: taskResults,
+        rollback: tx ? { runId: ctx.runId, command: `assetdiet restore --run ${ctx.runId}` } : null,
+      }, null, 2));
+      return;
     }
 
     if (options.summary) {
