@@ -6,6 +6,7 @@
 import { Command } from "commander";
 import path from "node:path";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import {
   createContext,
@@ -41,6 +42,33 @@ process.on("uncaughtException", (err: any) => {
   process.exit(1);
 });
 
+function getPackageVersion(): string {
+  // Derive version at runtime from the nearest package.json (falls back to 0.1.4).
+  try {
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    const candidates = [
+      path.resolve(dir, "../package.json"),
+      path.resolve(dir, "../../packages/assetdiet-mcp/package.json"),
+      path.resolve(dir, "../../../packages/assetdiet-mcp/package.json"),
+    ];
+    for (const p of candidates) {
+      try {
+        const pkg = JSON.parse(fs.readFileSync(p, "utf8"));
+        if (pkg && typeof pkg.version === "string" && String(pkg.name || "").includes("assetdiet")) {
+          return pkg.version;
+        }
+      } catch {
+        // try next
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return "0.1.4";
+}
+
+const PACKAGE_VERSION = getPackageVersion();
+
 const program = new Command();
 
 program
@@ -48,7 +76,7 @@ program
   .description(
     "AssetDiet: Full-repository asset intelligence and optimization toolkit",
   )
-  .version("0.1.4");
+  .version(PACKAGE_VERSION);
 
 // scan
 program

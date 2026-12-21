@@ -7,6 +7,7 @@
 import { Command } from "commander";
 import path from "node:path";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { createContext, type OptimizationPolicy } from "@assetdiet/core";
 import { scanRepository } from "@assetdiet/scanner";
@@ -33,7 +34,33 @@ import { runDoctor } from "./doctor.js";
 import { runUninstall } from "./uninstall.js";
 import { startMcpServer } from "./mcp.js";
 
-const PACKAGE_VERSION = "0.1.4";
+function getPackageVersion(): string {
+  // Derive version at runtime from the nearest package.json so it stays in sync
+  // with packages/assetdiet-mcp/package.json (and falls back safely).
+  try {
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    const candidates = [
+      path.resolve(dir, "../package.json"),
+      path.resolve(dir, "../../packages/assetdiet-mcp/package.json"),
+      path.resolve(dir, "../../../packages/assetdiet-mcp/package.json"),
+    ];
+    for (const p of candidates) {
+      try {
+        const pkg = JSON.parse(fs.readFileSync(p, "utf8"));
+        if (pkg && typeof pkg.version === "string" && String(pkg.name || "").includes("assetdiet")) {
+          return pkg.version;
+        }
+      } catch {
+        // try next candidate
+      }
+    }
+  } catch {
+    // ignore and fall back
+  }
+  return "0.1.4";
+}
+
+const PACKAGE_VERSION = getPackageVersion();
 
 // Ensure low-level stream close EIO race conditions never crash the process
 process.on("uncaughtException", (err: any) => {
