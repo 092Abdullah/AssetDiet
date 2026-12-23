@@ -57,32 +57,31 @@ You can optionally place an `assetdiet.config.json` in your project root to defi
 
 ```json
 {
-  "policy": "safe",
-  "concurrency": 4,
+  "policy": "balanced",
+  "limits": {
+    "concurrency": 4,
+    "maxFileSizeBytes": 100000000
+  },
   "images": {
-    "preserveMetadata": false,
-    "avif": {
-      "quality": 80
-    },
-    "webp": {
-      "quality": 85
-    }
+    "quality": 85,
+    "stripMetadata": true,
+    "convertToWebP": false
   },
   "svg": {
-    "multipass": true,
-    "plugins": ["removeDimensions"]
+    "profile": "balanced"
   },
   "video": {
     "crf": 23,
-    "preset": "slow"
+    "codec": "libx264"
   },
   "model3d": {
-    "weld": true,
-    "dedup": true,
-    "prune": true
+    "draco": true,
+    "maxTextureSize": 1024
   }
 }
 ```
+
+CLI flags always take precedence over values in `assetdiet.config.json`. If the file is missing, invalid, or fails schema validation, AssetDiet falls back to safe defaults and logs a warning to stderr.
 
 ---
 
