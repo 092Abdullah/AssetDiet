@@ -30,7 +30,7 @@
     "@assetdiet/validation": "workspace:*",
     "@assetdiet/transactions": "workspace:*",
     "@assetdiet/reporting": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "sharp": "^0.35.6",
     "zod": "^3.23.8"
   },
@@ -40,6 +40,6 @@
     "tsx": "^4.23.16",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8",
-    "rimraf": "^6.1.5"
+    "rimraf": "^6.1.6"
   }
 }

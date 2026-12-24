@@ -30,7 +30,7 @@
   "devDependencies": {
     "@assetdiet/typescript-config": "workspace:*",
     "@types/node": "^26.6.11",
-    "rimraf": "^6.1.5",
+    "rimraf": "^6.1.6",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
   }
