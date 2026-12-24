@@ -33,3 +33,44 @@ describe("defaultConfig", () => {
     expect(defaultConfig().exclude).toContain("node_modules");
   });
 });
+
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { loadConfigFromFile } from "../config.js";
+
+describe("loadConfigFromFile", () => {
+  it("returns null when no config file", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "assetdiet-"));
+    expect(loadConfigFromFile(tmp)).toBeNull();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it("loads valid config file", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "assetdiet-"));
+    const cfgPath = path.join(tmp, "assetdiet.config.json");
+    fs.writeFileSync(cfgPath, JSON.stringify({ policy: "balanced", limits: { concurrency: 2 } }));
+    const loaded = loadConfigFromFile(tmp);
+    expect(loaded).not.toBeNull();
+    expect(loaded!.policy).toBe("balanced");
+    expect(loaded!.limits.concurrency).toBe(2);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it("returns null and warns on invalid JSON", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "assetdiet-"));
+    const cfgPath = path.join(tmp, "assetdiet.config.json");
+    fs.writeFileSync(cfgPath, "{ invalid json");
+    // Capture stderr
+    const orig = process.stderr.write;
+    let warned = false;
+    process.stderr.write = (chunk: any) => {
+      if (String(chunk).includes("Failed to load")) warned = true;
+      return true;
+    };
+    expect(loadConfigFromFile(tmp)).toBeNull();
+    expect(warned).toBe(true);
+    process.stderr.write = orig;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+});

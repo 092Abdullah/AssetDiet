@@ -313,6 +313,9 @@ importers:
       '@assetdiet/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.12
       rimraf:
         specifier: ^6.1.5
         version: 6.1.5

@@ -12,6 +12,7 @@ import { spawn } from "node:child_process";
 import sharp from "sharp";
 import {
   createContext,
+  loadConfigFromFile,
   safeResolve,
   normalizePath,
   getAssetType,
@@ -91,7 +92,8 @@ server.registerTool(
     inputSchema: ScanInputSchema,
   },
   async ({ root, types, exclude }) => {
-    const ctx = createContext({ root, config: { exclude: exclude ?? [] } });
+    const fileConfig = loadConfigFromFile(root);
+    const ctx = createContext({ root, config: { ...(fileConfig ?? {}), exclude: exclude ?? fileConfig?.exclude ?? [] } });
     const result = await scanRepository(ctx);
     let assets = result.assets;
     if (types && types.length > 0) {
@@ -122,7 +124,8 @@ server.registerTool(
     inputSchema: AuditInputSchema,
   },
   async ({ root, policy, types, limit }) => {
-    const ctx = createContext({ root, policy: policy ?? "safe", dryRun: true });
+    const fileConfig = loadConfigFromFile(root);
+    const ctx = createContext({ root, ...(fileConfig ? { config: fileConfig } : {}), policy: policy ?? fileConfig?.policy ?? "safe", dryRun: true });
     const scan = await scanRepository(ctx);
     let assets = scan.assets;
     if (types && types.length > 0) {
@@ -153,7 +156,8 @@ server.registerTool(
     inputSchema: EstimateInputSchema,
   },
   async ({ root, policy, types }) => {
-    const ctx = createContext({ root, policy: policy ?? "safe", dryRun: true });
+    const fileConfig = loadConfigFromFile(root);
+    const ctx = createContext({ root, ...(fileConfig ? { config: fileConfig } : {}), policy: policy ?? fileConfig?.policy ?? "safe", dryRun: true });
     const scan = await scanRepository(ctx);
     let assets = scan.assets;
     if (types && types.length > 0) {
@@ -263,7 +267,8 @@ server.registerTool(
     const isAudit = policy === "audit";
     const isDry = dryRun || isAudit;
 
-    const ctx = createContext({ root, policy, dryRun: isDry });
+    const fileConfig = loadConfigFromFile(root);
+    const ctx = createContext({ root, ...(fileConfig ? { config: fileConfig } : {}), policy: policy ?? fileConfig?.policy, dryRun: isDry });
     const scan = await scanRepository(ctx);
     let assets = scan.assets;
     if (types && types.length > 0) {
@@ -595,7 +600,8 @@ server.registerTool(
     inputSchema: FindDuplicatesInputSchema,
   },
   async ({ root, types }) => {
-    const ctx = createContext({ root });
+    const fileConfig = loadConfigFromFile(root);
+    const ctx = createContext({ root, ...(fileConfig ? { config: fileConfig } : {}) });
     const scan = await scanRepository(ctx);
     let assets = scan.assets;
     if (types && types.length > 0) {
@@ -945,7 +951,8 @@ server.registerTool(
     inputSchema: UnusedAssetsInputSchema,
   },
   async ({ root, types, confirmedOnly }) => {
-    const ctx = createContext({ root });
+    const fileConfig = loadConfigFromFile(root);
+    const ctx = createContext({ root, ...(fileConfig ? { config: fileConfig } : {}) });
     const scan = await scanRepository(ctx);
     let assets = scan.assets;
     if (types && types.length > 0) {

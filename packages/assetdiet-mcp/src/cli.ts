@@ -9,7 +9,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { createContext, type OptimizationPolicy } from "@assetdiet/core";
+import { createContext, loadConfigFromFile, type OptimizationPolicy } from "@assetdiet/core";
 import { scanRepository } from "@assetdiet/scanner";
 import { buildAssetGraph } from "@assetdiet/asset-graph";
 import { createOptimizationPlan } from "@assetdiet/planner";
@@ -322,7 +322,8 @@ program
   .option("--json", "Output results as JSON")
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
-    const ctx = createContext({ root });
+    const fileConfig = loadConfigFromFile(root);
+    const ctx = createContext({ root, ...(fileConfig ? { config: fileConfig } : {}) });
     const result = await scanRepository(ctx);
 
     if (options.json) {
@@ -357,16 +358,18 @@ program
   )
   .option(
     "-p, --policy <policy>",
-    "Policy: audit, safe, balanced, aggressive",
-    "safe",
+    "Policy: audit, safe, balanced, aggressive (overrides config, default: safe)",
   )
   .option("--summary", "Output a concise scorecard summary", false)
   .option("--json", "Output results as JSON", false)
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
+    const fileConfig = loadConfigFromFile(root);
+    const effectivePolicy = (options.policy as OptimizationPolicy | undefined) ?? fileConfig?.policy ?? "safe";
     const ctx = createContext({
       root,
-      policy: options.policy as OptimizationPolicy,
+      ...(fileConfig ? { config: fileConfig } : {}),
+      policy: effectivePolicy,
       dryRun: true,
       onProgress: (msg) => {
         if (!options.json) {
@@ -381,7 +384,7 @@ program
     const graph = buildAssetGraph(scan);
     const plan = createOptimizationPlan(
       graph,
-      options.policy as OptimizationPolicy,
+      effectivePolicy,
       true,
     );
 
@@ -431,7 +434,7 @@ program
     }
 
     if (options.summary) {
-      console.log(`\n🥗 AssetDiet Audit Summary (${options.policy})`);
+      console.log(`\n🥗 AssetDiet Audit Summary (${effectivePolicy})`);
       console.log(`  Target:        ${root}`);
       console.log(
         `  Total Media:   ${scan.assets.length} assets (${formatBytes(totalAssetBytes)})`,
@@ -455,7 +458,7 @@ program
       `─────────────────────────────────────────────────────────────────`,
     );
     console.log(
-      `Policy:        ${options.policy} (read-only audit, 0 files modified)`,
+      `Policy:        ${effectivePolicy} (read-only audit, 0 files modified)`,
     );
     console.log(`Target:        ${root}`);
     console.log(
@@ -488,7 +491,7 @@ program
       console.log();
     } else {
       console.log(
-        `✨ All discovered assets are already optimal under the '${options.policy}' policy!\n`,
+        `✨ All discovered assets are already optimal under the '${effectivePolicy}' policy!\n`,
       );
     }
 
@@ -514,7 +517,7 @@ program
 
     console.log(`Next Actions:`);
     console.log(
-      `  • Apply optimizations: assetdiet optimize . --policy ${options.policy}`,
+      `  • Apply optimizations: assetdiet optimize . --policy ${effectivePolicy}`,
     );
     console.log(
       `  • Ask your AI assistant: "Run AssetDiet audit and apply safe optimizations"`,
@@ -530,17 +533,20 @@ program
   .description(
     "Run optimization plan on repository assets with rollback safety",
   )
-  .option("-p, --policy <policy>", "Policy: safe, balanced, aggressive", "safe")
+  .option("-p, --policy <policy>", "Policy: safe, balanced, aggressive (overrides config, default: safe)")
   .option("--dry-run", "Simulate changes without writing files", false)
   .option("--summary", "Output a concise scorecard summary", false)
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
-    const isAudit = options.policy === "audit";
+    const fileConfig = loadConfigFromFile(root);
+    const effectivePolicy = (options.policy as OptimizationPolicy | undefined) ?? fileConfig?.policy ?? "safe";
+    const isAudit = effectivePolicy === "audit";
     const isDry = options.dryRun || isAudit;
 
     const ctx = createContext({
       root,
-      policy: options.policy as OptimizationPolicy,
+      ...(fileConfig ? { config: fileConfig } : {}),
+      policy: effectivePolicy,
       dryRun: isDry,
       onProgress: (msg) => {
         process.stderr.write(`  [scanner] ${msg}\r`);
@@ -551,7 +557,7 @@ program
     const graph = buildAssetGraph(scan);
     const plan = createOptimizationPlan(
       graph,
-      options.policy as OptimizationPolicy,
+      effectivePolicy,
       isDry,
     );
 
@@ -605,7 +611,7 @@ program
               task.assetPath,
               task.assetPath,
               {},
-              options.policy as OptimizationPolicy,
+              effectivePolicy,
             );
             process.stderr.write(
               "                                                                                \r",
@@ -625,7 +631,7 @@ program
               task.assetPath,
               task.assetPath,
               {},
-              options.policy as OptimizationPolicy,
+              effectivePolicy,
             );
             process.stderr.write(
               "                                                                                \r",
@@ -679,7 +685,7 @@ program
         if (task.assetType === "image") {
           const isConvert =
             task.action === "convert-format" &&
-            (options.policy === "balanced" || options.policy === "aggressive");
+            (effectivePolicy === "balanced" || effectivePolicy === "aggressive");
           const targetExt = isConvert ? ".webp" : path.extname(task.assetPath);
           const targetPath = isConvert
             ? task.assetPath.slice(0, -path.extname(task.assetPath).length) +
@@ -694,7 +700,7 @@ program
             task.assetPath,
             targetPath,
             isConvert ? { format: "webp" } : {},
-            options.policy as OptimizationPolicy,
+            effectivePolicy,
           );
           process.stderr.write(
             "                                                                                \r",
@@ -737,7 +743,7 @@ program
             task.assetPath,
             task.assetPath,
             {},
-            options.policy as OptimizationPolicy,
+            effectivePolicy,
           );
           process.stderr.write(
             "                                                                                \r",
@@ -757,7 +763,7 @@ program
             task.assetPath,
             task.assetPath,
             {},
-            options.policy as OptimizationPolicy,
+            effectivePolicy,
           );
           process.stderr.write(
             "                                                                                \r",
@@ -777,7 +783,7 @@ program
             task.assetPath,
             task.assetPath,
             {},
-            options.policy as OptimizationPolicy,
+            effectivePolicy,
           );
           process.stderr.write(
             "                                                                                \r",
@@ -807,7 +813,7 @@ program
       if (tx) {
         await commitTransaction(tx);
       }
-      console.log(`\n🥗 AssetDiet Optimization Summary (${options.policy})`);
+      console.log(`\n🥗 AssetDiet Optimization Summary (${effectivePolicy})`);
       console.log(`  Target:        ${root}`);
       console.log(`  Tasks Run:     ${plan.totalTasks}`);
       console.log(`  Total Saved:   ${formatBytes(savedBytesTotal)}`);

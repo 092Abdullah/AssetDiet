@@ -27,6 +27,7 @@
     "@assetdiet/typescript-config": "workspace:*",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8",
-    "rimraf": "^6.1.5"
+    "rimraf": "^6.1.5",
+    "@types/node": "^26.6.11"
   }
 }
