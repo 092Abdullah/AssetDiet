@@ -49,7 +49,10 @@ describe("loadConfigFromFile", () => {
   it("loads valid config file", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "assetdiet-"));
     const cfgPath = path.join(tmp, "assetdiet.config.json");
-    fs.writeFileSync(cfgPath, JSON.stringify({ policy: "balanced", limits: { concurrency: 2 } }));
+    fs.writeFileSync(
+      cfgPath,
+      JSON.stringify({ policy: "balanced", limits: { concurrency: 2 } }),
+    );
     const loaded = loadConfigFromFile(tmp);
     expect(loaded).not.toBeNull();
     expect(loaded!.policy).toBe("balanced");
