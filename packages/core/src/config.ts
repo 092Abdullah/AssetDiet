@@ -117,3 +117,28 @@ export function parseConfig(raw: unknown): AssetDietConfig {
 export function defaultConfig(): AssetDietConfig {
   return AssetDietConfigSchema.parse({});
 }
+
+import fs from "node:fs";
+import path from "node:path";
+
+/**
+ * Load optional assetdiet.config.json from project root.
+ * Returns parsed config or null if missing. On parse/schema error, logs warning and returns null (caller falls back to defaults).
+ */
+export function loadConfigFromFile(root: string): AssetDietConfig | null {
+  const configPath = path.join(root, "assetdiet.config.json");
+  if (!fs.existsSync(configPath)) {
+    return null;
+  }
+  try {
+    const raw = fs.readFileSync(configPath, "utf8");
+    const parsed = JSON.parse(raw);
+    return parseConfig(parsed);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    process.stderr.write(
+      `[assetdiet] Warning: Failed to load assetdiet.config.json (${message}). Falling back to defaults.\n`,
+    );
+    return null;
+  }
+}

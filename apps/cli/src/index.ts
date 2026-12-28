@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import {
   createContext,
   safeResolve,
+  loadConfigFromFile,
   type OptimizationPolicy,
 } from "@assetdiet/core";
 import { scanRepository } from "@assetdiet/scanner";
@@ -89,7 +90,11 @@ program
   .option("--json", "Output results as JSON")
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
-    const ctx = createContext({ root });
+    const fileConfig = loadConfigFromFile(root);
+    const ctx = createContext({
+      root,
+      ...(fileConfig ? { config: fileConfig } : {}),
+    });
     const result = await scanRepository(ctx);
 
     if (options.json) {
@@ -124,8 +129,7 @@ program
   )
   .option(
     "-p, --policy <policy>",
-    "Policy: audit, safe, balanced, aggressive",
-    "safe",
+    "Policy: audit, safe, balanced, aggressive (overrides config file; defaults to config or safe)",
   )
   .option("--summary", "Output a concise scorecard summary", false)
   .option("--json", "Output results as JSON", false)
@@ -136,9 +140,15 @@ program
   )
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
+    const fileConfig = loadConfigFromFile(root);
+    const effectivePolicy =
+      (options.policy as OptimizationPolicy | undefined) ??
+      fileConfig?.policy ??
+      "safe";
     const ctx = createContext({
       root,
-      policy: options.policy as OptimizationPolicy,
+      ...(fileConfig ? { config: fileConfig } : {}),
+      policy: effectivePolicy,
       dryRun: true,
       onProgress: (msg) => {
         if (!options.json) {
@@ -151,11 +161,7 @@ program
       process.stderr.write("                                        \r");
     }
     const graph = buildAssetGraph(scan);
-    const plan = createOptimizationPlan(
-      graph,
-      options.policy as OptimizationPolicy,
-      true,
-    );
+    const plan = createOptimizationPlan(graph, effectivePolicy, true);
 
     const totalAssetBytes = scan.assets.reduce(
       (acc, a) => acc + a.sizeBytes,
@@ -182,7 +188,7 @@ program
           {
             summary: {
               root,
-              policy: options.policy,
+              policy: effectivePolicy,
               totalAssets: scan.assets.length,
               totalAssetBytes,
               opportunitiesFound: plan.totalTasks,
@@ -203,7 +209,7 @@ program
     }
 
     if (options.summary) {
-      console.log(`\n🥗 AssetDiet Audit Summary (${options.policy})`);
+      console.log(`\n🥗 AssetDiet Audit Summary (${effectivePolicy})`);
       console.log(`  Target:        ${root}`);
       console.log(
         `  Total Media:   ${scan.assets.length} assets (${formatBytes(totalAssetBytes)})`,
@@ -227,7 +233,7 @@ program
       `─────────────────────────────────────────────────────────────────────`,
     );
     console.log(
-      `Policy:        ${options.policy} (read-only audit, 0 files modified)`,
+      `Policy:        ${effectivePolicy} (read-only audit, 0 files modified)`,
     );
     console.log(`Target:        ${root}`);
     console.log(
@@ -265,7 +271,7 @@ program
       console.log();
     } else {
       console.log(
-        `✨ All discovered assets are already optimal under the '${options.policy}' policy!\n`,
+        `✨ All discovered assets are already optimal under the '${effectivePolicy}' policy!\n`,
       );
     }
 
@@ -293,7 +299,7 @@ program
 
     console.log(`Next Actions:`);
     console.log(
-      `  • Apply optimizations: assetdiet optimize . --policy ${options.policy}`,
+      `  • Apply optimizations: assetdiet optimize . --policy ${effectivePolicy}`,
     );
     console.log(
       `  • Ask your AI assistant: "Run AssetDiet audit and apply safe optimizations"`,
@@ -307,13 +313,21 @@ program
 program
   .command("optimize [targetPath]")
   .description("Run optimization plan on repository assets")
-  .option("-p, --policy <policy>", "Policy: safe, balanced, aggressive", "safe")
+  .option(
+    "-p, --policy <policy>",
+    "Policy: safe, balanced, aggressive (overrides config file, default: safe)",
+  )
   .option("--dry-run", "Simulate changes without writing files", false)
   .option("--summary", "Output a concise scorecard summary", false)
   .option("--json", "Output results as structured JSON", false)
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
-    const isAudit = options.policy === "audit";
+    const fileConfig = loadConfigFromFile(root);
+    const effectivePolicy =
+      (options.policy as OptimizationPolicy | undefined) ??
+      fileConfig?.policy ??
+      "safe";
+    const isAudit = effectivePolicy === "audit";
     const isDry = options.dryRun || isAudit;
     const jsonMode = !!options.json;
     const taskResults: Array<{
@@ -331,16 +345,13 @@ program
 
     const ctx = createContext({
       root,
-      policy: options.policy as OptimizationPolicy,
+      ...(fileConfig ? { config: fileConfig } : {}),
+      policy: effectivePolicy,
       dryRun: isDry,
     });
     const scan = await scanRepository(ctx);
     const graph = buildAssetGraph(scan);
-    const plan = createOptimizationPlan(
-      graph,
-      options.policy as OptimizationPolicy,
-      isDry,
-    );
+    const plan = createOptimizationPlan(graph, effectivePolicy, isDry);
 
     // Run reference analysis so duplicate handling can detect active code references
     await analyzeReferences(root, scan.assets);
@@ -409,7 +420,7 @@ program
               task.assetPath,
               task.assetPath,
               {},
-              options.policy as OptimizationPolicy,
+              effectivePolicy,
             );
             process.stderr.write(
               "                                                                                \r",
@@ -429,7 +440,7 @@ program
               task.assetPath,
               task.assetPath,
               {},
-              options.policy as OptimizationPolicy,
+              effectivePolicy,
             );
             process.stderr.write(
               "                                                                                \r",
@@ -494,7 +505,8 @@ program
         if (task.assetType === "image") {
           const isConvert =
             task.action === "convert-format" &&
-            (options.policy === "balanced" || options.policy === "aggressive");
+            (effectivePolicy === "balanced" ||
+              effectivePolicy === "aggressive");
           const targetExt = isConvert ? ".webp" : path.extname(task.assetPath);
           const targetPath = isConvert
             ? task.assetPath.slice(0, -path.extname(task.assetPath).length) +
@@ -509,7 +521,7 @@ program
             task.assetPath,
             targetPath,
             isConvert ? { format: "webp" } : {},
-            options.policy as OptimizationPolicy,
+            effectivePolicy,
           );
           process.stderr.write(
             "                                                                                \r",
@@ -552,7 +564,7 @@ program
             task.assetPath,
             task.assetPath,
             {},
-            options.policy as OptimizationPolicy,
+            effectivePolicy,
           );
           process.stderr.write(
             "                                                                                \r",
@@ -572,7 +584,7 @@ program
             task.assetPath,
             task.assetPath,
             {},
-            options.policy as OptimizationPolicy,
+            effectivePolicy,
           );
           process.stderr.write(
             "                                                                                \r",
@@ -592,7 +604,7 @@ program
             task.assetPath,
             task.assetPath,
             {},
-            options.policy as OptimizationPolicy,
+            effectivePolicy,
           );
           process.stderr.write(
             "                                                                                \r",
@@ -637,7 +649,7 @@ program
       const output = {
         summary: {
           root,
-          policy: options.policy,
+          policy: effectivePolicy,
           dryRun: isDry,
           totalTasks: plan.totalTasks,
           totalSavedBytes: savedBytesTotal,
