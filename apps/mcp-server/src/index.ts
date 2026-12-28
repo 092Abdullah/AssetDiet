@@ -93,7 +93,13 @@ server.registerTool(
   },
   async ({ root, types, exclude }) => {
     const fileConfig = loadConfigFromFile(root);
-    const ctx = createContext({ root, config: { ...(fileConfig ?? {}), exclude: exclude ?? fileConfig?.exclude ?? [] } });
+    const ctx = createContext({
+      root,
+      config: {
+        ...(fileConfig ?? {}),
+        exclude: exclude ?? fileConfig?.exclude ?? [],
+      },
+    });
     const result = await scanRepository(ctx);
     let assets = result.assets;
     if (types && types.length > 0) {
@@ -125,7 +131,12 @@ server.registerTool(
   },
   async ({ root, policy, types, limit }) => {
     const fileConfig = loadConfigFromFile(root);
-    const ctx = createContext({ root, ...(fileConfig ? { config: fileConfig } : {}), policy: policy ?? fileConfig?.policy ?? "safe", dryRun: true });
+    const ctx = createContext({
+      root,
+      ...(fileConfig ? { config: fileConfig } : {}),
+      policy: policy ?? fileConfig?.policy ?? "safe",
+      dryRun: true,
+    });
     const scan = await scanRepository(ctx);
     let assets = scan.assets;
     if (types && types.length > 0) {
@@ -157,7 +168,12 @@ server.registerTool(
   },
   async ({ root, policy, types }) => {
     const fileConfig = loadConfigFromFile(root);
-    const ctx = createContext({ root, ...(fileConfig ? { config: fileConfig } : {}), policy: policy ?? fileConfig?.policy ?? "safe", dryRun: true });
+    const ctx = createContext({
+      root,
+      ...(fileConfig ? { config: fileConfig } : {}),
+      policy: policy ?? fileConfig?.policy ?? "safe",
+      dryRun: true,
+    });
     const scan = await scanRepository(ctx);
     let assets = scan.assets;
     if (types && types.length > 0) {
@@ -268,7 +284,12 @@ server.registerTool(
     const isDry = dryRun || isAudit;
 
     const fileConfig = loadConfigFromFile(root);
-    const ctx = createContext({ root, ...(fileConfig ? { config: fileConfig } : {}), policy: policy ?? fileConfig?.policy, dryRun: isDry });
+    const ctx = createContext({
+      root,
+      ...(fileConfig ? { config: fileConfig } : {}),
+      policy: policy ?? fileConfig?.policy,
+      dryRun: isDry,
+    });
     const scan = await scanRepository(ctx);
     let assets = scan.assets;
     if (types && types.length > 0) {
@@ -601,7 +622,10 @@ server.registerTool(
   },
   async ({ root, types }) => {
     const fileConfig = loadConfigFromFile(root);
-    const ctx = createContext({ root, ...(fileConfig ? { config: fileConfig } : {}) });
+    const ctx = createContext({
+      root,
+      ...(fileConfig ? { config: fileConfig } : {}),
+    });
     const scan = await scanRepository(ctx);
     let assets = scan.assets;
     if (types && types.length > 0) {
@@ -952,7 +976,10 @@ server.registerTool(
   },
   async ({ root, types, confirmedOnly }) => {
     const fileConfig = loadConfigFromFile(root);
-    const ctx = createContext({ root, ...(fileConfig ? { config: fileConfig } : {}) });
+    const ctx = createContext({
+      root,
+      ...(fileConfig ? { config: fileConfig } : {}),
+    });
     const scan = await scanRepository(ctx);
     let assets = scan.assets;
     if (types && types.length > 0) {

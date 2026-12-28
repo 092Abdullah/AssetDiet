@@ -9,7 +9,11 @@ import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { createContext, loadConfigFromFile, type OptimizationPolicy } from "@assetdiet/core";
+import {
+  createContext,
+  loadConfigFromFile,
+  type OptimizationPolicy,
+} from "@assetdiet/core";
 import { scanRepository } from "@assetdiet/scanner";
 import { buildAssetGraph } from "@assetdiet/asset-graph";
 import { createOptimizationPlan } from "@assetdiet/planner";
@@ -323,7 +327,10 @@ program
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
     const fileConfig = loadConfigFromFile(root);
-    const ctx = createContext({ root, ...(fileConfig ? { config: fileConfig } : {}) });
+    const ctx = createContext({
+      root,
+      ...(fileConfig ? { config: fileConfig } : {}),
+    });
     const result = await scanRepository(ctx);
 
     if (options.json) {
@@ -365,7 +372,10 @@ program
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
     const fileConfig = loadConfigFromFile(root);
-    const effectivePolicy = (options.policy as OptimizationPolicy | undefined) ?? fileConfig?.policy ?? "safe";
+    const effectivePolicy =
+      (options.policy as OptimizationPolicy | undefined) ??
+      fileConfig?.policy ??
+      "safe";
     const ctx = createContext({
       root,
       ...(fileConfig ? { config: fileConfig } : {}),
@@ -382,11 +392,7 @@ program
       process.stderr.write("                                        \r");
     }
     const graph = buildAssetGraph(scan);
-    const plan = createOptimizationPlan(
-      graph,
-      effectivePolicy,
-      true,
-    );
+    const plan = createOptimizationPlan(graph, effectivePolicy, true);
 
     const totalAssetBytes = scan.assets.reduce(
       (acc, a) => acc + a.sizeBytes,
@@ -533,13 +539,19 @@ program
   .description(
     "Run optimization plan on repository assets with rollback safety",
   )
-  .option("-p, --policy <policy>", "Policy: safe, balanced, aggressive (overrides config, default: safe)")
+  .option(
+    "-p, --policy <policy>",
+    "Policy: safe, balanced, aggressive (overrides config, default: safe)",
+  )
   .option("--dry-run", "Simulate changes without writing files", false)
   .option("--summary", "Output a concise scorecard summary", false)
   .action(async (targetPath = ".", options) => {
     const root = path.resolve(targetPath);
     const fileConfig = loadConfigFromFile(root);
-    const effectivePolicy = (options.policy as OptimizationPolicy | undefined) ?? fileConfig?.policy ?? "safe";
+    const effectivePolicy =
+      (options.policy as OptimizationPolicy | undefined) ??
+      fileConfig?.policy ??
+      "safe";
     const isAudit = effectivePolicy === "audit";
     const isDry = options.dryRun || isAudit;
 
@@ -555,11 +567,7 @@ program
     const scan = await scanRepository(ctx);
     process.stderr.write("                                        \r");
     const graph = buildAssetGraph(scan);
-    const plan = createOptimizationPlan(
-      graph,
-      effectivePolicy,
-      isDry,
-    );
+    const plan = createOptimizationPlan(graph, effectivePolicy, isDry);
 
     // Run reference analysis so duplicate handling can detect active code references
     await analyzeReferences(root, scan.assets);
@@ -685,7 +693,8 @@ program
         if (task.assetType === "image") {
           const isConvert =
             task.action === "convert-format" &&
-            (effectivePolicy === "balanced" || effectivePolicy === "aggressive");
+            (effectivePolicy === "balanced" ||
+              effectivePolicy === "aggressive");
           const targetExt = isConvert ? ".webp" : path.extname(task.assetPath);
           const targetPath = isConvert
             ? task.assetPath.slice(0, -path.extname(task.assetPath).length) +
