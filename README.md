@@ -195,6 +195,10 @@ AssetDiet benchmarked on typical web and game repository assets:
 - [MCP Tools Reference](docs/mcp-tools.md) — Complete specifications for all 16 Model Context Protocol tools.
 - [Configuration & Ignore Rules](docs/configuration.md) — Customizing `.assetdietignore`, policies, and `assetdiet.config.json`.
 - [Installation Guide](docs/installation.md) — Global installation, manual configuration, and platform guides.
+- [Platform & Runtime Support](docs/support.md) — CI coverage, runtime requirements, and platform targets.
+- [Security & Privacy Details](docs/security.md)
+- [Accessibility](ACCESSIBILITY.md)
+- [Project Roadmap](ROADMAP.md)
 - [Architecture](docs/architecture.md) — Monorepo design, self-contained distribution, and stdio isolation.
 - [Security Policy](SECURITY.md) — Security practices and reporting.
 - [Changelog](CHANGELOG.md) — Release history.
