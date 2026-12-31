@@ -19,11 +19,11 @@
 [![MCP Tools](https://img.shields.io/badge/MCP-16_Tools-8B83FF.svg?labelColor=151719)](docs/mcp-tools.md)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25_Local-C4F269.svg?labelColor=151719)](docs/security.md)
 
-[One-Command Setup](#-one-command-setup) · [Try With Your Agent](#-try-this-with-your-agent) · [Code Migration](#-beyond-files-codebase-reference-migration) · [Supported Formats](#-supported-asset-formats) · [Safety & Rollback](#-safety--atomic-rollback) · [Docs](#-documentation)
+[One-Command Setup](#one-command-setup) · [Try With Your Agent](#try-this-with-your-agent) · [Code Migration](#beyond-files-codebase-reference-migration) · [Supported Formats](#supported-asset-formats) · [Safety & Rollback](#safety--atomic-rollback) · [Docs](#documentation)
 
 <br />
 
-<a href="#-one-command-setup">
+<a href="#one-command-setup">
   <img src="docs/assets/assetdiet-demo.gif" alt="AssetDiet terminal demo showing audit, savings breakdown, and optimization" width="880" />
 </a>
 
@@ -35,7 +35,7 @@ AI coding agents build frontend UIs in seconds, but treat media as opaque blobs 
 
 ---
 
-## ⚡ One-Command Setup
+## One-Command Setup
 
 Connect AssetDiet to your AI coding assistant with zero manual configuration:
 
@@ -55,7 +55,7 @@ models/character.glb     8.6 MB  →  3.2 MB   (−62.8%)   balanced
 
 ---
 
-## 🤖 Try This With Your Agent
+## Try This With Your Agent
 
 Once configured, copy and paste this prompt into your AI coding assistant (Cursor Composer, Claude Code, Windsurf, or Claude Desktop):
 
@@ -67,7 +67,7 @@ Your agent will call `assetdiet_audit`, index SHA-256 hashes, surface duplicate 
 
 ---
 
-## 💻 Or Run from Your Terminal
+## Or Run from Your Terminal
 
 ```bash
 # 1. Read-only audit with instant savings & duplicate discovery
@@ -81,7 +81,7 @@ npx -y assetdiet-mcp@latest optimize . --policy safe
 ```
 
 <details>
-<summary>🛠️ <b>Contributing / Building from Source</b></summary>
+<summary><b>Contributing / Building from Source</b></summary>
 
 ```bash
 git clone https://github.com/092Abdullah/AssetDiet.git
@@ -95,7 +95,7 @@ pnpm test
 
 ---
 
-## 🔗 Beyond Files: Codebase Reference Migration
+## Beyond Files: Codebase Reference Migration
 
 Most optimizers only touch files on disk. **AssetDiet can also update your code when formats change.**
 
@@ -116,7 +116,7 @@ import hero from "./hero.webp";
 
 ---
 
-## 📦 Supported Asset Formats
+## Supported Asset Formats
 
 AssetDiet uses battle-tested native engines and WebAssembly parsers. Zero cloud roundtrips.
 
@@ -130,7 +130,7 @@ AssetDiet uses battle-tested native engines and WebAssembly parsers. Zero cloud 
 
 ---
 
-## 🔄 How AssetDiet Works
+## How AssetDiet Works
 
 <div align="center">
   <img src="docs/assets/assetdiet-workflow.svg" alt="AssetDiet 4-stage pipeline: Scan & Graph, Policy & Plan, Native Engines, Safety & Rollback" width="960" />
@@ -143,7 +143,7 @@ AssetDiet uses battle-tested native engines and WebAssembly parsers. Zero cloud 
 
 ---
 
-## 🛡️ Safety & Atomic Rollback
+## Safety & Atomic Rollback
 
 Every file operation is 100% reversible:
 
@@ -155,7 +155,7 @@ Every file operation is 100% reversible:
    npx -y assetdiet-mcp@latest restore --run <runId>
    ```
 
-### 🎯 Optimization Policy Matrix
+### Optimization Policy Matrix
 
 | Policy | Format Conversion | Quality Target | Max Dimensions | Code Ref Migration | Visual Fidelity (SSIM) | Typical Savings |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -166,7 +166,7 @@ Every file operation is 100% reversible:
 
 ---
 
-## 📊 Real-World Results
+## Real-World Results
 
 AssetDiet benchmarked on typical web and game repository assets:
 
@@ -181,7 +181,7 @@ AssetDiet benchmarked on typical web and game repository assets:
 
 ---
 
-## 🔒 100% Local & Private
+## 100% Local & Private
 
 - **Zero Telemetry**: No analytics, tracking beacons, or phone-home pings.
 - **100% Local Execution**: All processing happens on your CPU using embedded native engines. Media never leaves your machine.
@@ -189,7 +189,7 @@ AssetDiet benchmarked on typical web and game repository assets:
 
 ---
 
-## 📚 Documentation
+## Documentation
 
 - [CLI Reference](docs/cli.md) — Commands for `setup`, `doctor`, `audit`, `optimize`, `restore`, and `mcp`.
 - [MCP Tools Reference](docs/mcp-tools.md) — Complete specifications for all 16 Model Context Protocol tools.
@@ -205,6 +205,6 @@ AssetDiet benchmarked on typical web and game repository assets:
 
 ---
 
-## 📄 License
+## License
 
 [MIT](LICENSE) © 2026 [AssetDiet Contributors](https://github.com/092Abdullah/AssetDiet)
