@@ -11,6 +11,7 @@ import sharp from "sharp";
 import { optimize as optimizeSvg } from "svgo";
 import { Document, NodeIO } from "@gltf-transform/core";
 import { detectFFmpeg } from "@assetdiet/optimizer-video";
+import { loadConfigFromFile } from "@assetdiet/core";
 import { SUPPORTED_CLIENTS, planClientSetup } from "./setup.js";
 
 export interface DoctorCheck {
@@ -210,7 +211,42 @@ export async function runDoctor(version = "0.1.4"): Promise<DoctorReport> {
       "Font scanner & duplicate detection ready (font subsetting is experimental in v1)",
   });
 
-  // 7. Coding Assistant Integrations
+  // 7. Project configuration file (optional assetdiet.config.json in cwd)
+  const cwd = process.cwd();
+  const configPath = path.join(cwd, "assetdiet.config.json");
+  if (fs.existsSync(configPath)) {
+    const loaded = loadConfigFromFile(cwd);
+    if (loaded) {
+      checks.push({
+        name: "Project Config",
+        category: "system",
+        status: "ok",
+        message: `Valid assetdiet.config.json found (policy: ${loaded.policy})`,
+        details: { path: configPath, policy: loaded.policy },
+      });
+    } else {
+      checks.push({
+        name: "Project Config",
+        category: "system",
+        status: "warn",
+        message:
+          "assetdiet.config.json present but failed to parse/validate (falling back to defaults)",
+        remediation:
+          "Fix schema errors in assetdiet.config.json or remove the file. See docs/configuration.md.",
+      });
+      remediations.push("Fix or remove invalid assetdiet.config.json");
+    }
+  } else {
+    checks.push({
+      name: "Project Config",
+      category: "system",
+      status: "ok",
+      message:
+        "No assetdiet.config.json (using defaults; CLI flags and policies apply)",
+    });
+  }
+
+  // 8. Coding Assistant Integrations
   for (const client of SUPPORTED_CLIENTS) {
     const proposal = planClientSetup(client, version);
     if (proposal.alreadyConfigured) {
