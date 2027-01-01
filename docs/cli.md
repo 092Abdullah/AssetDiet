@@ -67,7 +67,7 @@ assetdiet setup [options]
 
 ### `assetdiet doctor`
 
-Inspect system readiness, engine capabilities, optional host tools, and detected MCP client configurations.
+Inspect system readiness, engine capabilities, optional host tools, project configuration, and detected MCP client configurations.
 
 ```bash
 assetdiet doctor [options]
@@ -86,6 +86,7 @@ assetdiet doctor [options]
 - **FFmpeg / FFprobe**: Checks system `PATH` for video transcoding and duration extraction. Safely skipped if absent.
 - **glTF-Transform 3D Engine**: Verifies 3D mesh analysis, deduplication, and optimization engines.
 - **Font Scanner**: Verifies font header parsing and duplicate detection.
+- **Project Config**: Checks for optional `assetdiet.config.json` in the current working directory. Reports valid (with policy), missing (defaults OK), or invalid (warn + remediation).
 - **Client Configuration Checks**: Safe read-only inspection of detected client configs.
 
 ---
