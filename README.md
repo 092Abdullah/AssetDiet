@@ -31,12 +31,6 @@
 
 ---
 
-<div align="center">
-  <img src="docs/assets/assetdiet-overview.webp"
-       alt="AssetDiet overview: shrink images, videos and 3D assets with a one-command setup"
-       width="760" />
-</div>
-
 AI coding agents build frontend UIs in seconds, but treat media as opaque blobs — committing 4 MB raw camera photos, uncompressed SVGs, and duplicate icons straight into git. **AssetDiet gives your agent eyes on media**: auditing repos in milliseconds, executing lossless native optimizations, updating source code references, and keeping every byte reversible.
 
 ---
@@ -50,12 +44,6 @@ npx -y assetdiet-mcp@latest setup --yes
 ```
 
 > Automatically detects and registers AssetDiet with **Cursor**, **Claude Desktop**, **Claude Code**, **Windsurf**, and **Codex** with timestamped `.bak` configuration backups.
-
-<div align="center">
-  <img src="docs/assets/assetdiet-setup.webp"
-       alt="AssetDiet CLI and AI agent setup command"
-       width="720" />
-</div>
 
 ### Real-World Results
 
@@ -116,12 +104,6 @@ When converting heavy legacy formats (like `.png` to modern `.webp` or `.avif`),
 - **`assetdiet_find_references`**: Traces every code, JSX, TS, CSS, and HTML reference to an asset across the repository.
 - **`assetdiet_migrate_references`**: Atomically updates import statements and asset paths in your source files to match the new optimized filenames.
 
-<div align="center">
-  <img src="docs/assets/assetdiet-reference-migration.webp"
-       alt="AssetDiet codebase reference migration illustration"
-       width="680" />
-</div>
-
 ```tsx
 // Before
 import hero from "./hero.png";
@@ -137,12 +119,6 @@ import hero from "./hero.webp";
 ## Supported Asset Formats
 
 AssetDiet uses battle-tested native engines and WebAssembly parsers. Zero cloud roundtrips.
-
-<div align="center">
-  <img src="docs/assets/assetdiet-formats.webp"
-       alt="Illustrated overview of AssetDiet supported asset formats and optimization paths"
-       width="760" />
-</div>
 
 | Format                                            | Category      | Engine               | Capabilities                                                                                 |
 | :------------------------------------------------ | :------------ | :------------------- | :------------------------------------------------------------------------------------------- |
@@ -206,12 +182,6 @@ AssetDiet benchmarked on typical web and game repository assets:
 ---
 
 ## 100% Local & Private
-
-<div align="center">
-  <img src="docs/assets/assetdiet-privacy.webp"
-       alt="AssetDiet zero telemetry and local processing"
-       width="260" />
-</div>
 
 - **Zero Telemetry**: No analytics, tracking beacons, or phone-home pings.
 - **100% Local Execution**: All processing happens on your CPU using embedded native engines. Media never leaves your machine.
